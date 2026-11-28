@@ -1,0 +1,17 @@
+{
+  "name": "Les jeux de Théa",
+  "short_name": "Théa",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#c9ecff",
+  "theme_color": "#ff9ec4",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}],
+  "shortcuts": [
+    {"name": "Cuisine", "short_name": "Cuisine", "url": "https://cuisine.montaigu.org/", "icons": [{"src": "icon-cuisine.svg", "sizes": "any", "type": "image/svg+xml"}]},
+    {"name": "Cherche et trouve", "short_name": "Cherche", "url": "https://cherche.montaigu.org/", "icons": [{"src": "icon-cherche.svg", "sizes": "any", "type": "image/svg+xml"}]},
+    {"name": "La ferme", "short_name": "Ferme", "url": "https://cherche.montaigu.org/#s=0", "icons": [{"src": "icon-ferme.svg", "sizes": "any", "type": "image/svg+xml"}]},
+    {"name": "Les pommes", "short_name": "Pommes", "url": "https://cherche.montaigu.org/#s=8", "icons": [{"src": "icon-pommes.svg", "sizes": "any", "type": "image/svg+xml"}]},
+    {"name": "L'espace", "short_name": "Espace", "url": "https://cherche.montaigu.org/#s=17", "icons": [{"src": "icon-espace.svg", "sizes": "any", "type": "image/svg+xml"}]}
+  ]
+}

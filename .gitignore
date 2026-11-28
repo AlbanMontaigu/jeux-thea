@@ -1,0 +1,4 @@
+# Script de mise en ligne propre à l'infra (Coolify/Dedibox) : reste local, hors dépôt public
+deploy.py
+__pycache__/
+.DS_Store
