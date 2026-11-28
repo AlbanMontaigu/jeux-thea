@@ -5,7 +5,8 @@
  *    2e tape dans les 2,5 s = on part. Une tape isolée ne fait rien.
  * 2. Détection de mise à jour : toutes les 60 s (et au retour sur l'onglet), le kit
  *    relit la page et ses scripts/styles sur le serveur. Si quelque chose a changé
- *    depuis l'ouverture, un gros bouton 🔄 vert apparaît ; une tape = rechargement
+ *    depuis l'ouverture, un petit bouton 🔄 discret apparaît (par défaut en haut à droite,
+ *    blanc translucide avec une pastille verte, sans clignoter) ; une tape = rechargement
  *    propre (vide aussi le cache hors ligne du jeu s'il en a un).
  *
  * 3. Bouton plein écran (4 coins qui s'écartent ; une fois en plein écran, ils se resserrent
@@ -14,7 +15,7 @@
  * Réglages par attributs sur la balise <script> :
  *   data-home="none"            pas de bouton 🌈 (ex. sur la page d'accueil elle-même)
  *   data-home-pos="top-left"    top-left | top-right | bottom-left | bottom-right
- *   data-update-pos="top-center"  top-center | bottom-center | coins (top-left…)
+ *   data-update-pos="top-right"   top-right (défaut) | top-center | bottom-center | autres coins
  *   data-fs="none"              pas de bouton plein écran
  *   data-fs-pos="top-left"      coin du bouton plein écran ; s'il est dans le même coin que 🌈,
  *                               il se met juste à côté
@@ -36,17 +37,21 @@
     '-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:transform .2s}' +
     '.tk-home{width:10vmin;height:10vmin;font-size:6vmin;background:rgba(255,255,255,.85);box-shadow:0 .6vmin 0 rgba(0,0,0,.15);opacity:.8}' +
     '.tk-home.armed{transform:scale(1.45);opacity:1;animation:tk-pulse .5s ease-in-out infinite alternate}' +
-    '.tk-upd{width:15vmin;height:15vmin;font-size:9vmin;background:#5fcf4f;border:1vmin solid #c8f5bd;box-shadow:0 1vmin 0 rgba(0,0,0,.18);' +
-    'animation:tk-pop .5s ease-out,tk-pulse 1s ease-in-out .5s infinite alternate}' +
+    '.tk-upd{width:7vmin;height:7vmin;font-size:3.8vmin;background:rgba(255,255,255,.7);box-shadow:0 .4vmin 0 rgba(0,0,0,.12);opacity:.75;' +
+    'animation:tk-fade .6s ease-out}' +
+    '.tk-upd::after{content:"";position:absolute;top:.3vmin;right:.3vmin;width:1.8vmin;height:1.8vmin;border-radius:50%;background:#5fcf4f;border:.3vmin solid #fff}' +
+    '.tk-upd:active{transform:scale(.9)}' +
     '.tk-top-left{top:2vmin;left:2vmin}.tk-top-right{top:2vmin;right:2vmin}' +
     '.tk-bottom-left{bottom:2vmin;left:2vmin}.tk-bottom-right{bottom:2vmin;right:2vmin}' +
-    '.tk-top-center{top:2vmin;left:50%;margin-left:-7.5vmin}.tk-bottom-center{bottom:2vmin;left:50%;margin-left:-7.5vmin}' +
+    '.tk-top-center{top:2vmin;left:50%;margin-left:-5vmin}.tk-bottom-center{bottom:2vmin;left:50%;margin-left:-5vmin}' +
+    '.tk-upd.tk-top-right{top:1.5vmin;right:1.5vmin}.tk-upd.tk-top-center,.tk-upd.tk-bottom-center{margin-left:-3.5vmin}' +
     '.tk-fs{width:10vmin;height:10vmin;padding:2.2vmin;background:rgba(255,255,255,.85);box-shadow:0 .6vmin 0 rgba(0,0,0,.15);opacity:.8}' +
     '.tk-fs svg{width:100%;height:100%;display:block}.tk-fs:active{transform:scale(.9)}' +
     '.tk-fs.tk-next.tk-top-left,.tk-fs.tk-next.tk-bottom-left{left:14vmin}.tk-fs.tk-next.tk-top-right,.tk-fs.tk-next.tk-bottom-right{right:14vmin}' +
     '.tk-fs.tk-inline{position:relative;flex:none;width:9vh;height:9vh;padding:2vh;z-index:auto}' +
     '@keyframes tk-pulse{to{transform:scale(1.12)}}' +
-    '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}';
+    '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}' +
+    '@keyframes tk-fade{from{opacity:0}to{opacity:.75}}';
 
   function ready(fn) { if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
 
@@ -128,7 +133,7 @@
     function showUpdate() {
       shown = true;
       var b = document.createElement('button');
-      b.className = 'tk-btn tk-upd tk-' + (ds.updatePos || 'top-center');
+      b.className = 'tk-btn tk-upd tk-' + (ds.updatePos || 'top-right');
       b.setAttribute('aria-label', 'Mettre à jour le jeu');
       b.textContent = '🔄';
       b.addEventListener('click', function (e) {
