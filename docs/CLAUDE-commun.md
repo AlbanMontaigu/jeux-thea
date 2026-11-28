@@ -29,12 +29,12 @@ Théa, **3 ans**, sur tablette. Elle ne lit pas.
 3. **Ne jamais ouvrir `vendor/`, `node_modules/`.**
 4. **Ne jamais réécrire ce que la pile fait** : glisser → Draggable ; enchaînement → `gsap.timeline()` ; attente → `gsap.delayedCall()` ; déplacement dans le DOM → Flip ; son → Howler. Un `pointermove` fait main ou des `setTimeout` en cascade = signal d'alerte.
 5. Éditions ciblées, jamais réécrire un fichier entier. Un sujet par modification.
-6. Tests : ne lire que la fin (`… 2>&1 | tail -20`), sous-ensemble pendant le dev, tout à la fin.
+6. **Tests ciblés, pas de bout en bout par réflexe** (règle d'or d'Alban, 28/11/2026) : une fonction ajoutée ou corrigée se teste *spécifiquement* (`--only <id>`, l'écran ou le geste touché). La suite complète (`play-check.js` sans filtre, `overlap-check.js` toutes tailles) **seulement pour un gros changement** (moteur, kit commun, mise en page, migration). Toujours ne lire que la fin (`… 2>&1 | tail -20`).
 7. Le contenu est déclaratif : ajouter une recette ou un tableau ne touche pas au moteur.
 8. Mettre à jour README + partie spécifique de ce `CLAUDE.md` quand la structure change.
 
 ### Tests et mise en ligne → FRAMEWORK § 10, 11
-- **Aucune mise en ligne sans tests verts** (dernière ligne `VERDICT: OK`). `playwright-core` est installé dans `~/thea-jeux/node_modules` (Chrome : `/Applications/Google Chrome.app`).
+- **Aucune mise en ligne sans tests verts** (dernière ligne `VERDICT: OK`) : les tests *ciblés* sur ce qui a changé suffisent pour une petite modif (règle 6). `playwright-core` est installé dans `~/thea-jeux/node_modules` (Chrome : `/Applications/Google Chrome.app`).
 - Les nouveaux dessins restent à valider par Alban sur la tablette.
 - **Un `git push` ne met pas en ligne** : voir la commande propre au jeu ci-dessous.
 - Commits en français, messages courts et parlants. Dépôts publics : jamais de secret, jamais `deploy.py` (local, gitignoré).

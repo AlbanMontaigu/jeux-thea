@@ -340,7 +340,9 @@ Règles :
 
 ## 10. Tests avant mise en ligne
 
-**Aucune mise en ligne sans tests verts.** Les tests jouent le jeu dans un vrai navigateur sans écran (Playwright) et mesurent, parce que Claude ne peut pas toujours regarder les captures.
+**Aucune mise en ligne sans tests verts.** Mais **verts sur ce qui a changé** : une fonction ajoutée se teste spécifiquement (`--only`, l'écran ou le geste concerné) ; on ne rejoue tout de bout en bout que pour un gros changement (moteur, kit commun, mise en page, migration). Règle d'or d'Alban (28/11/2026) : les parties complètes à chaque petite modif brûlent des tokens pour rien.
+
+Les tests jouent le jeu dans un vrai navigateur sans écran (Playwright) et mesurent, parce que Claude ne peut pas toujours regarder les captures.
 
 Tests existants :
 - cuisine : `node tools/overlap-check.js` (rien ne se chevauche, 6 tailles d'écran) et `node tools/play-check.js [--only id1,id2]` (joue chaque recette jusqu'au bout). Prérequis : `npm i playwright-core`.
@@ -385,7 +387,7 @@ Ce qui coûte, c'est relire du code et refaire des allers-retours. Donc :
 3. **Ne jamais ouvrir `vendor/`** ni `node_modules/`.
 4. **Ne jamais réécrire ce que la pile fait déjà** : glisser-déposer → Draggable ; enchaînement → timeline ; attente → `delayedCall` ; déplacement d'un élément dans le DOM → Flip ; son → Howler. Si on se surprend à écrire un `pointermove` ou une cascade de `setTimeout`, c'est le signal.
 5. **Modifier par petites éditions ciblées**, jamais réécrire un fichier entier.
-6. **Tests : lire seulement la fin** (`| tail -20`). Lancer un sous-ensemble (`--only`) pendant le développement, tout à la fin.
+6. **Tests ciblés** : une fonction ajoutée = un test spécifique (`--only`, écran/geste touché). Suite complète de bout en bout **seulement pour un gros changement** (moteur, kit, mise en page, migration), pas « par sécurité » à chaque modif. Toujours lire seulement la fin (`| tail -20`).
 7. **Une modification = un sujet.** Migrer un geste à la fois, tests verts entre chaque.
 8. **Ajouter du contenu sans toucher au moteur** : si une nouvelle recette ou un nouveau tableau oblige à modifier le moteur, c'est que le moteur manque d'une option générique ; l'ajouter une fois.
 9. **Mettre à jour le README et le `CLAUDE.md` du jeu** quand la structure change, pour que la session suivante n'ait pas à redécouvrir.
