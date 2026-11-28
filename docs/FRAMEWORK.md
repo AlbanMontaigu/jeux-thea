@@ -408,6 +408,23 @@ Pas de réécriture complète : migration progressive, le jeu reste jouable à c
 
 Ne pas migrer ce qui marche bien et ne coûte rien (animations CSS de décor, petits sons synthétisés).
 
+### Exemple : la cuisine (migrée le 28/11/2026)
+
+Migrée d'un bloc plutôt que geste par geste (Alban l'a demandé), mais avec les deux suites de tests vertes et une validation sur la tablette avant de conclure. Commit `ece51b6` du dépôt `jeu-thea-cuisine` : le lire avant de migrer un autre jeu.
+
+Où regarder (dépôt `jeu-thea-cuisine`) :
+- `game.js`, haut du fichier : `Scope` (une portée `gsap.context` par étape), `later(s, fn)`, `pop` / `popIn` / `bump`, `fly()` (MotionPath), `drag()` (Draggable : tape OU glisser, `onDrop` renvoie `false` pour refuser).
+- `steps.js`, haut du fichier : `rub()` (frotter : l'outil suit le doigt), `turn()` (tourner autour d'un objet), `shelfOf()`, `toolAt()`.
+- Bilan : plus aucun `setTimeout`, `setInterval`, `pointermove` ni `.animate()` dans le moteur ; CSS 664 → 464 lignes (couches mortes retirées, il n'anime plus que le décor). Le moteur n'a presque pas rétréci en lignes (1389 → 1355) : le gain est le code inventé remplacé par la pile, pas le volume.
+
+Pièges rencontrés (à éviter d'emblée) :
+- **Rappels hors portée.** Ce que `gsap.context` enregistre, c'est ce qui est créé *pendant* `ctx.add()`. Les tweens créés dans un rappel (tape, `onDragEnd`, fin d'un vol) n'y sont pas : les envelopper (`Scope.bind(fn)` dans la cuisine, qui refuse aussi de s'exécuter si l'étape a changé). Une promesse (`.then`) sort de la portée : préférer un `.then` maison qui enveloppe (voir `fly()`).
+- **`revert()` rend les styles d'avant.** Sans danger pour ce qui est retiré de la page, et pour un élément qui reste (le plat, la carte de l'ours) tant que GSAP n'anime que des écarts temporaires (rebond, survol). La mise en place durable (`left`/`top`) reste au CSS / à `putAt`, jamais à GSAP.
+- **Draggable et le reste du CSS.** Un `transition` ou une `animation` CSS sur `transform` d'un élément déplaçable le fait traîner derrière le doigt : à retirer. Un élément centré par `translate(-50%, -50%)` qu'on anime : `gsap.set(el, { xPercent: -50, yPercent: -50 })`. `zIndexBoost` ne sort pas un objet d'un parent qui a un `transform` (contexte d'empilement) : l'ordre du DOM doit déjà le mettre devant.
+- **« Peut-on prendre cet objet ? »** Draggable ne sait pas refuser un appui : on vérifie au lâcher (`onClick` / `onDragEnd`), et l'objet revient à sa place sinon.
+- **Tourner, frotter sans `pointermove`.** Tourner : `type: 'rotation'` sur un pivot invisible de taille 0 posé au centre, `trigger` = la scène (l'angle cumulé ne boucle pas à ±180°). Frotter : `type: 'left,top'` sur l'outil, `trigger` = la scène, et `onPressInit` pour que l'outil saute sous le doigt (appelé avant que Draggable mémorise la position de départ).
+- **Tests.** Le test de chevauchement coupait les animations CSS ; il doit maintenant finir les petites animations GSAP avant de mesurer (`data: 'pop'` + `progress(1)`), sinon il mesure un rebond en cours. Le test de partie doit taper un objet *arrivé à sa place* : attendre la fin de ses transitions CSS (`getAnimations()`), pas deux mesures identiques (sans écran, le navigateur peut ne dessiner aucune image pendant ~200 ms). Avec un service worker, `page.route()` ne voit pas les requêtes qu'il fait : tester la détection de mise à jour avec un vrai serveur qui change.
+
 ## 14. Ce qu'on n'utilise pas, et pourquoi
 
 | Outil | Pourquoi non |
