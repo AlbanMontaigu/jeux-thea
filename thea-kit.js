@@ -3,11 +3,13 @@
  * 1. Bouton 🌈 « retour à la liste des jeux » (https://thea.montaigu.org).
  *    Anti-sortie accidentelle : 1re tape = le bouton grossit et clignote,
  *    2e tape dans les 2,5 s = on part. Une tape isolée ne fait rien.
- * 2. Détection de mise à jour : toutes les 60 s (et au retour sur l'onglet), le kit
- *    relit la page et ses scripts/styles sur le serveur. Si quelque chose a changé
- *    depuis l'ouverture, un petit bouton 🔄 discret apparaît (par défaut en haut à droite,
- *    blanc translucide avec une pastille verte, sans clignoter) ; une tape = rechargement
- *    propre (vide aussi le cache hors ligne du jeu s'il en a un).
+ * 2. Numéro de build et mise à jour. La page porte son numéro de build dans
+ *    <meta name="thea-build" content="AAAAMMJJ-HHMM-empreinte"> (écrit par jeux-thea/tools/build.py,
+ *    jamais à la main). Le kit l'affiche en tout petit en bas de l'écran. Toutes les 60 s (et au
+ *    retour sur l'onglet), il relit le numéro du index.html du serveur : s'il diffère de celui de
+ *    la page, un petit bouton 🔄 discret apparaît (par défaut en haut à droite, blanc translucide
+ *    avec une pastille verte, sans clignoter) ; une tape = rechargement propre (vide aussi le cache
+ *    hors ligne du jeu s'il en a un). Page sans numéro : ni affichage ni 🔄 (avertissement console).
  *
  * 3. Bouton plein écran (4 coins qui s'écartent ; une fois en plein écran, ils se resserrent
  *    et une tape en sort). Caché si le navigateur ne sait pas faire (iPhone).
@@ -21,13 +23,17 @@
  *                               il se met juste à côté
  *   data-fs-after="#home"       au lieu d'un coin : bouton posé dans la page, juste après cet élément
  *                               (ex. dans une barre d'outils, pour ne rien cacher du jeu)
+ *   data-build-pos="bottom-right"  bottom-right (défaut) | bottom-left | bottom-center ; "none" = caché
  *   data-period="60000"        intervalle de vérification en ms
  * Chaque bouton a la classe tk-btn + tk-home / tk-upd / tk-fs : un jeu peut les replacer en CSS.
+ * Le numéro de build a la classe tk-build (texte, jamais touchable).
  *
  * Rangement dans le jeu : TheaKit.dock(element) range les 3 boutons (🌈, plein écran, 🔄 quand il
  * apparaît) DANS cet élément (ex. la barre d'outils), en boutons normaux (classe tk-docked, taille
  * réglable par la variable CSS --tk-size) : plus rien ne flotte au-dessus du jeu.
  * TheaKit.dock(null) les remet à leur place d'origine. Sans appel à dock(), rien ne change.
+ * TheaKit.buildIn(element) range de même le numéro de build dans un élément du jeu (ex. un coin libre
+ * d'un en-tête, quand le bas de l'écran est occupé par le jeu) ; TheaKit.buildIn(null) le remet en bas.
  */
 (function () {
   'use strict';
@@ -59,6 +65,12 @@
     'width:var(--tk-size,8vmin);height:var(--tk-size,8vmin);font-size:calc(var(--tk-size,8vmin) * .6)}' +
     '.tk-btn.tk-docked.tk-fs{padding:calc(var(--tk-size,8vmin) * .22)}' +
     '.tk-btn.tk-docked.armed{transform:scale(1.2)}' +
+    /* numéro de build : minuscule, translucide, ne capte aucune tape */
+    '.tk-build{position:fixed;z-index:2147483000;font:max(9px,1.4vmin)/1 system-ui,sans-serif;color:rgba(60,40,30,.4);' +
+    'pointer-events:none;user-select:none;-webkit-user-select:none;white-space:nowrap}' +
+    '.tk-build.tk-bottom-right{bottom:.5vmin;right:1vmin}.tk-build.tk-bottom-left{bottom:.5vmin;left:1vmin}' +
+    '.tk-build.tk-bottom-center{bottom:.5vmin;left:50%;transform:translateX(-50%)}' +
+    '.tk-build.tk-build-in{position:static;transform:none;margin:1vmin}' +
     '@keyframes tk-pulse{to{transform:scale(1.12)}}' +
     '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}' +
     '@keyframes tk-fade{from{opacity:0}to{opacity:.75}}';
@@ -74,8 +86,16 @@
     var pos = b.className.split(/\s+/).filter(function (c) { return /^tk-(top|bottom)-|^tk-(next|inline)$/.test(c); });
     var x = {b: b, home: home, pos: pos}; btns.push(x); put(x);
   }
+  var tag = null, tagHost = null, tagPos = '';  // numéro de build, l'élément qui l'accueille (null = en bas de l'écran), sa classe de coin
+  function putTag() {
+    if (!tag) return;
+    tag.classList.toggle('tk-build-in', !!tagHost);
+    tag.classList.toggle(tagPos, !tagHost);        // rangé, il perd son coin (sinon top/left du jeu + bottom/right du coin l'étirent)
+    (tagHost || document.body).appendChild(tag);
+  }
   window.TheaKit = {
-    dock: function (el) { dockEl = el || null; btns.forEach(put); }
+    dock: function (el) { dockEl = el || null; btns.forEach(put); },
+    buildIn: function (el) { tagHost = el || null; putTag(); }
   };
 
   function ready(fn) { if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
@@ -129,30 +149,36 @@
       track(fs, function () { if (after) after.parentNode.insertBefore(fs, after.nextSibling); else document.body.appendChild(fs); });
     }
 
-    /* ---------- 2. Détection de mise à jour ---------- */
-    function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return h; }
-    function assets() {
-      var urls = [location.pathname || '/'];
-      var nodes = document.querySelectorAll('script[src],link[rel="stylesheet"][href]');
-      for (var i = 0; i < nodes.length; i++) {
-        var u = new URL(nodes[i].src || nodes[i].href, location.href);
-        if (u.origin === location.origin && u.pathname.indexOf('thea-kit.js') < 0) urls.push(u.pathname);
-      }
-      return urls;
+    /* ---------- 2. Numéro de build et mise à jour ---------- */
+    var META = /<meta\s+name="thea-build"\s+content="([^"]*)"/;
+    var metaEl = document.querySelector('meta[name="thea-build"]');
+    var BUILD = metaEl && metaEl.content;
+    // 20261128-2341-a1b2c3 → « 28/11 23:41 · a1b2c3 »
+    function label(b) {
+      var m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)-(\w+)$/.exec(b);
+      return m ? m[3] + '/' + m[2] + ' ' + m[4] + ':' + m[5] + ' · ' + m[6] : b;
     }
-    function signature() {
-      // on ignore la query (?v=…) pour relire le fichier « vivant », et on demande au serveur, jamais au cache
-      return Promise.all(assets().map(function (p) {
-        return fetch(p + (p.indexOf('?') < 0 ? '?' : '&') + 'tk=' + Date.now(), {cache: 'no-store', credentials: 'same-origin'})
-          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); });
-      })).then(function (texts) { return hash(texts.join('\u0001')); });
+    if (!BUILD) console.warn('thea-kit : pas de <meta name="thea-build"> — lancer jeux-thea/tools/build.py ; pas de détection de mise à jour');
+    else if (ds.buildPos !== 'none') {
+      tag = document.createElement('div');
+      tagPos = 'tk-' + (ds.buildPos || 'bottom-right');
+      tag.className = 'tk-build';
+      tag.setAttribute('aria-hidden', 'true');
+      tag.textContent = label(BUILD);
+      putTag();
     }
-    var base = null, shown = false;
+    // le numéro de build du index.html sur le serveur (jamais celui d'un cache)
+    function serverBuild() {
+      var p = location.pathname || '/';
+      return fetch(p + '?tk=' + Date.now(), {cache: 'no-store', credentials: 'same-origin'})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (t) { var m = META.exec(t); return m && m[1]; });
+    }
+    var shown = false;
     function check() {
-      if (shown || document.hidden) return;
-      signature().then(function (sig) {
-        if (base === null) { base = sig; return; }
-        if (sig !== base) showUpdate();
+      if (!BUILD || shown || document.hidden) return;
+      serverBuild().then(function (b) {
+        if (b && b !== BUILD) showUpdate();
       }).catch(function () { /* hors ligne, session Access expirée… on réessaiera */ });
     }
     function showUpdate() {

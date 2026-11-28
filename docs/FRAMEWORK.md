@@ -165,7 +165,7 @@ Et au début de `game.js` :
 gsap.registerPlugin(Draggable, InertiaPlugin, MotionPathPlugin, Flip);
 ```
 
-Penser à ajouter les fichiers `vendor/*` (et `sounds/*`) dans la liste `FILES` de `sw.js`, puis incrémenter `VERSION`.
+Penser à ajouter les fichiers `vendor/*` (et `sounds/*`) dans la liste `FILES` de `sw.js`, puis lancer `tools/build.py` (§ 11) : il met à jour le numéro de build et la `VERSION` du cache.
 
 **Claude ne lit jamais `vendor/`** : ce sont des fichiers minifiés, ils ne coûtent rien tant qu'on ne les ouvre pas.
 
@@ -330,7 +330,9 @@ confetti({ shapes: [star], scalar: 2, particleCount: 40, spread: 100 });
 
 ## 9. Le kit commun `thea-kit.js`
 
-Ce qu'il fait : bouton 🌈 retour à la liste (2 tapes), bouton 🔄 discret quand une nouvelle version est en ligne (vérifié toutes les 60 s), bouton plein écran. Réglages par attributs `data-*` sur la balise script (détail dans l'en-tête du fichier), et `TheaKit.dock(el)` pour ranger les boutons dans une barre du jeu.
+Ce qu'il fait : bouton 🌈 retour à la liste (2 tapes), bouton plein écran, numéro de build affiché en tout petit en bas de l'écran, et bouton 🔄 discret qui n'apparaît que si le numéro de build du `index.html` du serveur diffère de celui de la page (vérifié toutes les 60 s et au retour sur l'onglet). Réglages par attributs `data-*` sur la balise script (détail dans l'en-tête du fichier), `TheaKit.dock(el)` pour ranger les boutons dans une barre du jeu, `TheaKit.buildIn(el)` pour ranger le numéro de build dans un coin libre du jeu (quand le bas de l'écran est au jeu).
+
+Le numéro de build vit dans `index.html` : `<meta name="thea-build" content="AAAAMMJJ-HHMM-empreinte">`, écrit par `jeux-thea/tools/build.py` (§ 11), **jamais à la main**. Sans lui, ni affichage ni 🔄.
 
 **Source unique : `thea-kit.js` à la racine du dépôt `jeux-thea`.** Chaque jeu en contient une **copie**, nécessaire parce que les jeux tournent hors ligne et derrière Cloudflare Access (un script chargé depuis un autre sous-domaine n'est pas fiable dans ces conditions).
 
@@ -373,7 +375,8 @@ Tous les sites sont derrière Cloudflare Access `*.montaigu.org`, hébergés sur
 | cuisine.montaigu.org | `AlbanMontaigu/jeu-thea-cuisine` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py cuisine` |
 
 - **Un `git push` ne met pas en ligne** : pas de webhook.
-- Après une modification d'un jeu avec service worker : **incrémenter `VERSION` dans `sw.js`**.
+- **Numéro de build** : après toute modification du jeu, avant le commit, `python3 ../jeux-thea/tools/build.py` (depuis le jeu). L'empreinte porte sur les fichiers servis (pas `docs/`, `tools/`, `*.md`, `*.py`) : le numéro ne change que si le contenu change. Il met aussi la `VERSION` de `sw.js` au même numéro (plus rien à incrémenter à la main). Garde-fous : `--check` (exit 1 si pas à jour), appelé par les `deploy.py` (refus de mettre en ligne) et par `play-check.js` de la cuisine.
+- Sans numéro à jour, la tablette ne voit pas le 🔄 : le kit compare le numéro de la page ouverte à celui du serveur.
 - Vérifier une mise en ligne : un `curl` public tombe sur la page Access (302) ; regarder les fichiers dans le conteneur.
 - Ajouter un jeu à l'accueil : une entrée dans le tableau `GAMES` de `index.html` du dépôt `jeux-thea`.
 - Infra d'un nouveau sous-domaine (app Coolify, ingress cloudflared, CNAME) : voir le README de `jeux-thea`.
@@ -421,7 +424,7 @@ Ne pas migrer ce qui marche bien et ne coûte rien (animations CSS de décor, pe
 
 1. Type de jeu → § 2 (manipulation = ce framework, action = KAPLAY).
 2. Créer le dépôt `AlbanMontaigu/jeu-thea-<nom>` (public, comme les autres) avec la structure du § 4.
-3. `vendor/` (§ 5), copie de `thea-kit.js` (§ 9), CSS de base (§ 3).
+3. `vendor/` (§ 5), copie de `thea-kit.js` (§ 9), CSS de base (§ 3), numéro de build (`tools/build.py`, § 11) et place de l'étiquette (vérifiée par le test de chevauchement).
 4. `CLAUDE.md` du jeu : copier celui d'un jeu existant et adapter la partie au-dessus des marqueurs `COMMUN` (court : fichiers, tests, mise en ligne, état de la migration). Puis `python3 ../jeux-thea/tools/sync.py` : il remplit le bloc commun et copie `docs/FRAMEWORK.md`.
 5. Contenu en données (`content.js`), dessins en fonctions SVG (`art.js`).
 6. Tests : chevauchements + partie complète (§ 10).
