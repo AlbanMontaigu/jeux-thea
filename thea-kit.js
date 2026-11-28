@@ -8,11 +8,20 @@
  *    depuis l'ouverture, un gros bouton 🔄 vert apparaît ; une tape = rechargement
  *    propre (vide aussi le cache hors ligne du jeu s'il en a un).
  *
+ * 3. Bouton plein écran (4 coins qui s'écartent ; une fois en plein écran, ils se resserrent
+ *    et une tape en sort). Caché si le navigateur ne sait pas faire (iPhone).
+ *
  * Réglages par attributs sur la balise <script> :
  *   data-home="none"            pas de bouton 🌈 (ex. sur la page d'accueil elle-même)
  *   data-home-pos="top-left"    top-left | top-right | bottom-left | bottom-right
  *   data-update-pos="top-center"  top-center | bottom-center | coins (top-left…)
+ *   data-fs="none"              pas de bouton plein écran
+ *   data-fs-pos="top-left"      coin du bouton plein écran ; s'il est dans le même coin que 🌈,
+ *                               il se met juste à côté
+ *   data-fs-after="#home"       au lieu d'un coin : bouton posé dans la page, juste après cet élément
+ *                               (ex. dans une barre d'outils, pour ne rien cacher du jeu)
  *   data-period="60000"        intervalle de vérification en ms
+ * Chaque bouton a la classe tk-btn + tk-home / tk-upd / tk-fs : un jeu peut les replacer en CSS.
  */
 (function () {
   'use strict';
@@ -32,6 +41,10 @@
     '.tk-top-left{top:2vmin;left:2vmin}.tk-top-right{top:2vmin;right:2vmin}' +
     '.tk-bottom-left{bottom:2vmin;left:2vmin}.tk-bottom-right{bottom:2vmin;right:2vmin}' +
     '.tk-top-center{top:2vmin;left:50%;margin-left:-7.5vmin}.tk-bottom-center{bottom:2vmin;left:50%;margin-left:-7.5vmin}' +
+    '.tk-fs{width:10vmin;height:10vmin;padding:2.2vmin;background:rgba(255,255,255,.85);box-shadow:0 .6vmin 0 rgba(0,0,0,.15);opacity:.8}' +
+    '.tk-fs svg{width:100%;height:100%;display:block}.tk-fs:active{transform:scale(.9)}' +
+    '.tk-fs.tk-next.tk-top-left,.tk-fs.tk-next.tk-bottom-left{left:14vmin}.tk-fs.tk-next.tk-top-right,.tk-fs.tk-next.tk-bottom-right{right:14vmin}' +
+    '.tk-fs.tk-inline{position:relative;flex:none;width:9vh;height:9vh;padding:2vh;z-index:auto}' +
     '@keyframes tk-pulse{to{transform:scale(1.12)}}' +
     '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}';
 
@@ -55,6 +68,35 @@
         armedT = setTimeout(function () { home.classList.remove('armed'); }, 2500);
       });
       document.body.appendChild(home);
+    }
+
+    /* ---------- 3. Plein écran ---------- */
+    var de = document.documentElement;
+    var canFs = !!(de.requestFullscreen || de.webkitRequestFullscreen);
+    if (ds.fs !== 'none' && canFs) {
+      var FS_IN = '<svg viewBox="0 0 100 100" fill="none" stroke="#5b3a29" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M10 36 V10 H36 M64 10 H90 V36 M90 64 V90 H64 M36 90 H10 V64"/></svg>';
+      var FS_OUT = '<svg viewBox="0 0 100 100" fill="none" stroke="#5b3a29" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M36 10 V36 H10 M90 36 H64 V10 M64 90 V64 H90 M10 64 H36 V90"/></svg>';
+      var isFs = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
+      var fs = document.createElement('button');
+      var fsPos = ds.fsPos || 'top-left';
+      var after = ds.fsAfter && document.querySelector(ds.fsAfter);
+      fs.className = 'tk-btn tk-fs ' + (after ? 'tk-inline' : 'tk-' + fsPos + (ds.home !== 'none' && fsPos === (ds.homePos || 'top-left') ? ' tk-next' : ''));
+      fs.setAttribute('aria-label', 'Plein écran');
+      var paint = function () { fs.innerHTML = isFs() ? FS_OUT : FS_IN; };
+      paint();
+      fs.addEventListener('click', function (e) {
+        e.stopPropagation();
+        try {
+          var p = isFs() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+                         : (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+          if (p && p.catch) p.catch(function () {});
+        } catch (err) { /* refusé : tant pis */ }
+      });
+      document.addEventListener('fullscreenchange', paint);
+      document.addEventListener('webkitfullscreenchange', paint);
+      if (after) after.parentNode.insertBefore(fs, after.nextSibling); else document.body.appendChild(fs);
     }
 
     /* ---------- 2. Détection de mise à jour ---------- */
