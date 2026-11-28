@@ -23,6 +23,11 @@
  *                               (ex. dans une barre d'outils, pour ne rien cacher du jeu)
  *   data-period="60000"        intervalle de vérification en ms
  * Chaque bouton a la classe tk-btn + tk-home / tk-upd / tk-fs : un jeu peut les replacer en CSS.
+ *
+ * Rangement dans le jeu : TheaKit.dock(element) range les 3 boutons (🌈, plein écran, 🔄 quand il
+ * apparaît) DANS cet élément (ex. la barre d'outils), en boutons normaux (classe tk-docked, taille
+ * réglable par la variable CSS --tk-size) : plus rien ne flotte au-dessus du jeu.
+ * TheaKit.dock(null) les remet à leur place d'origine. Sans appel à dock(), rien ne change.
  */
 (function () {
   'use strict';
@@ -49,9 +54,29 @@
     '.tk-fs svg{width:100%;height:100%;display:block}.tk-fs:active{transform:scale(.9)}' +
     '.tk-fs.tk-next.tk-top-left,.tk-fs.tk-next.tk-bottom-left{left:14vmin}.tk-fs.tk-next.tk-top-right,.tk-fs.tk-next.tk-bottom-right{right:14vmin}' +
     '.tk-fs.tk-inline{position:relative;flex:none;width:9vh;height:9vh;padding:2vh;z-index:auto}' +
+    /* rangés dans un conteneur du jeu : plus de position fixe, taille donnée par --tk-size */
+    '.tk-btn.tk-docked{position:relative;top:auto;right:auto;bottom:auto;left:auto;margin:0;flex:none;z-index:auto;' +
+    'width:var(--tk-size,8vmin);height:var(--tk-size,8vmin);font-size:calc(var(--tk-size,8vmin) * .6)}' +
+    '.tk-btn.tk-docked.tk-fs{padding:calc(var(--tk-size,8vmin) * .22)}' +
+    '.tk-btn.tk-docked.armed{transform:scale(1.2)}' +
     '@keyframes tk-pulse{to{transform:scale(1.12)}}' +
     '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}' +
     '@keyframes tk-fade{from{opacity:0}to{opacity:.75}}';
+
+  /* ---------- rangement (dock) ---------- */
+  var dockEl = null, btns = [];          // btns : {b, home(), pos} dans l'ordre 🌈, plein écran, 🔄
+  // rangé, un bouton perd ses classes de coin (tk-top-left, tk-next, tk-inline…), rendues au retour
+  function put(x) {
+    if (dockEl) { x.b.classList.remove.apply(x.b.classList, x.pos); x.b.classList.add('tk-docked'); dockEl.appendChild(x.b); }
+    else { x.b.classList.remove('tk-docked'); x.b.classList.add.apply(x.b.classList, x.pos); x.home(); }
+  }
+  function track(b, home) {
+    var pos = b.className.split(/\s+/).filter(function (c) { return /^tk-(top|bottom)-|^tk-(next|inline)$/.test(c); });
+    var x = {b: b, home: home, pos: pos}; btns.push(x); put(x);
+  }
+  window.TheaKit = {
+    dock: function (el) { dockEl = el || null; btns.forEach(put); }
+  };
 
   function ready(fn) { if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
 
@@ -72,7 +97,7 @@
         clearTimeout(armedT);
         armedT = setTimeout(function () { home.classList.remove('armed'); }, 2500);
       });
-      document.body.appendChild(home);
+      track(home, function () { document.body.appendChild(home); });
     }
 
     /* ---------- 3. Plein écran ---------- */
@@ -101,7 +126,7 @@
       });
       document.addEventListener('fullscreenchange', paint);
       document.addEventListener('webkitfullscreenchange', paint);
-      if (after) after.parentNode.insertBefore(fs, after.nextSibling); else document.body.appendChild(fs);
+      track(fs, function () { if (after) after.parentNode.insertBefore(fs, after.nextSibling); else document.body.appendChild(fs); });
     }
 
     /* ---------- 2. Détection de mise à jour ---------- */
@@ -143,7 +168,7 @@
         var sw = (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); }) : Promise.resolve();
         Promise.all([clear, sw]).catch(function () {}).then(function () { location.reload(); });
       });
-      document.body.appendChild(b);
+      track(b, function () { document.body.appendChild(b); });
     }
     check();
     setInterval(check, PERIOD);
