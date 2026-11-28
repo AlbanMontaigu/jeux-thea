@@ -1,0 +1,63 @@
+# jeux-thea — accueil + source commune
+
+Page d'accueil https://thea.montaigu.org (liste des jeux de Théa) **et** source unique de ce qui est partagé entre les jeux.
+
+## Ce dépôt est la source de
+
+- `docs/FRAMEWORK.md` : le framework et la guidance complète (copié dans chaque jeu).
+- `docs/CLAUDE-commun.md` : le bloc de consignes injecté dans tous les `CLAUDE.md`.
+- `thea-kit.js` : le kit commun (🌈 retour, 🔄 mise à jour, plein écran), copié dans chaque jeu.
+- `tools/sync.py` : propage les deux premiers, contrôle le kit (`--kit` pour le recopier). **À lancer après toute modification de l'un d'eux**, puis committer et pousser chaque dépôt touché.
+
+## Fichiers de l'accueil
+
+- `index.html` : la page ; tableau `GAMES` = la liste des jeux (nom, icône, url, raccourcis). Ajouter un jeu = une entrée.
+- `icon-*.svg` : icônes des jeux ; `manifest.webmanifest` : mode appli + raccourcis d'icône.
+- `README.md` : infra (apps Coolify, ingress cloudflared, uuid).
+
+## Mise en ligne
+
+`python3 deploy.py` (script local, gitignoré, jamais dans le dépôt public). Un `git push` ne met pas en ligne.
+
+<!-- COMMUN:DEBUT (bloc synchronisé depuis jeux-thea/docs/CLAUDE-commun.md, ne pas éditer ici) -->
+## Consignes communes aux jeux de Théa
+
+> Bloc synchronisé : source `jeux-thea/docs/CLAUDE-commun.md`. **Ne pas le modifier dans un jeu** : modifier la source, puis `python3 ../jeux-thea/tools/sync.py` (depuis un jeu) ou `python3 tools/sync.py` (depuis `jeux-thea`).
+> Référence complète : `docs/FRAMEWORK.md` (copie synchronisée dans chaque dépôt). **La lire par section** (sommaire en tête), jamais en entière sans raison.
+
+### Pour qui
+Théa, **3 ans**, sur tablette. Elle ne lit pas.
+
+### Règles de conception (Alban, non négociables) → FRAMEWORK § 3
+- **Aucun texte à lire**, tout passe par l'image, l'animation et le geste.
+- **Pas de voix de synthèse** (ni `speechSynthesis`, ni voix générée). Bruitages permis, mais le jeu reste compréhensible son coupé.
+- **Jamais un bouton posé sur un élément de jeu**, ni un élément sur un autre (contrôlé par test).
+- **Pas d'échec** : une erreur fait gigoter l'objet ou dire « non » au guide, rien de plus.
+- **Gestes réalistes** : en versant, le récipient d'arrivée est en dessous ; le four s'allume avant d'enfourner ; etc.
+- **Chaque geste a un résultat visible.** Une tape suffit partout, le glisser marche aussi.
+- Grandes cibles (≈ 12 vmin min.), retour immédiat à chaque tape, aide visuelle si rien ne se passe (≈ 10 s).
+
+### Pile technique → FRAMEWORK § 2, 5, 6
+- **HTML + CSS + SVG + JS pur**, `<script>` classiques, pas de modules, pas d'outil de construction, pas de React/Vue.
+- **GSAP 3.15.1** (cœur + Draggable + InertiaPlugin + MotionPathPlugin + Flip) pour toute animation qui réagit à l'enfant, tout enchaînement et tout glisser-déposer. Optionnels : Physics2DPlugin, MorphSVGPlugin.
+- **Howler.js 2.2.4** pour les bruitages, **canvas-confetti 1.9.4** pour la fête de fin.
+- Bibliothèques **copiées dans `vendor/`**, jamais chargées depuis un CDN (hors ligne + Cloudflare Access). Ajouter les nouveaux fichiers à `sw.js` et incrémenter `VERSION`.
+- Phaser / KAPLAY / PixiJS : non (KAPLAY seulement pour un futur jeu d'action). Rive / Lottie : non.
+- Kit commun `thea-kit.js` : **source dans `jeux-thea`**, copie dans chaque jeu, **jamais modifiée dans un jeu** (FRAMEWORK § 9).
+
+### Économie de tokens (obligatoire) → FRAMEWORK § 12
+1. Lire ce fichier, puis seulement la section utile de `docs/FRAMEWORK.md`.
+2. **Ne jamais lire en entier** un fichier de contenu (dessins, recettes, tableaux) : `grep -n` puis lire autour.
+3. **Ne jamais ouvrir `vendor/`, `node_modules/`.**
+4. **Ne jamais réécrire ce que la pile fait** : glisser → Draggable ; enchaînement → `gsap.timeline()` ; attente → `gsap.delayedCall()` ; déplacement dans le DOM → Flip ; son → Howler. Un `pointermove` fait main ou des `setTimeout` en cascade = signal d'alerte.
+5. Éditions ciblées, jamais réécrire un fichier entier. Un sujet par modification.
+6. Tests : ne lire que la fin (`… 2>&1 | tail -20`), sous-ensemble pendant le dev, tout à la fin.
+7. Le contenu est déclaratif : ajouter une recette ou un tableau ne touche pas au moteur.
+8. Mettre à jour README + partie spécifique de ce `CLAUDE.md` quand la structure change.
+
+### Tests et mise en ligne → FRAMEWORK § 10, 11
+- **Aucune mise en ligne sans tests verts** (dernière ligne `VERDICT: OK`). `playwright-core` est installé dans `~/thea-jeux/node_modules` (Chrome : `/Applications/Google Chrome.app`).
+- Les nouveaux dessins restent à valider par Alban sur la tablette.
+- **Un `git push` ne met pas en ligne** : voir la commande propre au jeu ci-dessous.
+- Commits en français, messages courts et parlants. Dépôts publics : jamais de secret, jamais `deploy.py` (local, gitignoré).
+<!-- COMMUN:FIN -->

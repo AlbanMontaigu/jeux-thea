@@ -1,0 +1,445 @@
+# Framework des jeux de Théa
+
+Référence unique pour développer, faire évoluer et tester les jeux de Théa (thea / cherche / cuisine `.montaigu.org`).
+Décidé le 28/11/2026 avec Alban. **Lire ce fichier par section, pas en entier** : le sommaire suffit pour savoir où aller.
+
+> Source unique : dépôt `jeux-thea`, `docs/FRAMEWORK.md`. Les copies dans les jeux sont écrites par `jeux-thea/tools/sync.py` : **ne jamais modifier une copie**, modifier la source puis synchroniser.
+
+## Sommaire
+
+1. [Pourquoi ce framework](#1-pourquoi-ce-framework)
+2. [La pile retenue](#2-la-pile-retenue)
+3. [Règles de conception (niveau 3 ans)](#3-règles-de-conception-niveau-3-ans)
+4. [Structure d'un jeu](#4-structure-dun-jeu)
+5. [Chargement des bibliothèques](#5-chargement-des-bibliothèques)
+6. [GSAP : aide-mémoire](#6-gsap--aide-mémoire)
+7. [Sons : Howler.js](#7-sons--howlerjs)
+8. [Fête de fin : canvas-confetti](#8-fête-de-fin--canvas-confetti)
+9. [Le kit commun `thea-kit.js`](#9-le-kit-commun-thea-kitjs)
+10. [Tests avant mise en ligne](#10-tests-avant-mise-en-ligne)
+11. [Mise en ligne](#11-mise-en-ligne)
+12. [Économie de tokens : règles pour Claude](#12-économie-de-tokens--règles-pour-claude)
+13. [Migrer un jeu existant](#13-migrer-un-jeu-existant)
+14. [Ce qu'on n'utilise pas, et pourquoi](#14-ce-quon-nutilise-pas-et-pourquoi)
+15. [Créer un nouveau jeu : check-list](#15-créer-un-nouveau-jeu--check-list)
+16. [Workspace de développement](#16-workspace-de-développement)
+
+---
+
+## 1. Pourquoi ce framework
+
+Les premiers jeux ont été écrits en vibe coding pur : Claude a tout réinventé (glisser-déposer, enchaînements d'animations à coups de `setTimeout`, minuteries d'indices). Résultat : beaucoup de code moteur fait main, à relire à chaque session et à déboguer.
+
+Objectifs :
+- **Moins de code inventé** : s'appuyer sur des bibliothèques éprouvées que Claude connaît bien, donc moins de bugs.
+- **Moins de tokens** : moins de lignes à relire, moins d'allers-retours de correction.
+- **Aller plus loin** : animations plus riches (courbes, rebonds, transitions) sans exploser la taille du code.
+
+Principe : on garde **HTML + CSS + SVG + JavaScript pur** (le DOM), parce que les dessins vectoriels et les emoji restent nets à toutes les tailles, et on remplace seulement le moteur bricolé par des bibliothèques.
+
+## 2. La pile retenue
+
+| Rôle | Outil | Version figée | Licence | Maîtrise par Claude |
+|---|---|---|---|---|
+| Animations, enchaînements, glisser-déposer | **GSAP** (cœur + Draggable + MotionPathPlugin + Flip + InertiaPlugin) | 3.15.1 | Standard « no charge » (gratuit, tous les modules depuis 2025) | Très bonne |
+| Effets avancés (optionnels) | GSAP **Physics2DPlugin**, **MorphSVGPlugin** | 3.15.1 | idem | Correcte : prévoir un aller-retour |
+| Sons (bruitages, jamais de voix) | **Howler.js** | 2.2.4 | MIT | Très bonne |
+| Fête de fin (confettis, étoiles) | **canvas-confetti** | 1.9.4 | ISC | Parfaite |
+| Boutons communs (🌈, 🔄, plein écran) | `thea-kit.js` (maison) | — | — | Documenté § 9 |
+
+C'est tout. **Toute autre bibliothèque doit être justifiée par un vrai manque**, et ajoutée à ce tableau.
+
+Exception, pour un futur **jeu d'action** uniquement (objets qui tombent, rebondissent, personnage qui se déplace, beaucoup d'objets en mouvement) : **KAPLAY** (moteur canvas). Pas pour les jeux de manipulation. Avant de partir dessus, vérifier dans sa doc ce qu'il fournit pour le glisser-déposer.
+
+```mermaid
+flowchart TD
+    A[Nouveau jeu] --> B{On manipule des objets,<br/>dessins nets, peu d'objets en mouvement ?}
+    B -- oui --> C[DOM + SVG + GSAP<br/>= ce framework]
+    B -- non, jeu d'action --> D[KAPLAY seul]
+    C --> E{Besoin de sons ?}
+    E -- oui --> F[+ Howler]
+    C --> G{Fête de fin ?}
+    G -- oui --> H[+ canvas-confetti]
+```
+
+## 3. Règles de conception (niveau 3 ans)
+
+Règles d'Alban, toutes validées. **Non négociables.**
+
+- **Aucune lecture nécessaire** : tout passe par l'image, l'animation et le geste.
+- **Pas de voix de synthèse** (« voix robot non merci ») : jamais `speechSynthesis`, jamais de voix générée. Les bruitages sont permis, mais **le jeu doit rester compréhensible sans le son**.
+- **Jamais un bouton posé sur un élément de jeu**, ni un élément sur un autre. Zones réservées pour le guide (l'ours) et pour les boutons ; c'est contrôlé par un test automatique (§ 10).
+- **Pas d'échec** : une mauvaise tape fait gigoter l'objet ou l'ours dit « non » de la tête, sans punition ni perte.
+- **Réalisme des gestes** : en versant, le récipient d'arrivée est **en dessous** et le bol passe devant ; le four **s'allume avant** d'enfourner ; la poêle se pose puis on allume le feu.
+- **Chaque geste a un résultat visible** : œuf cassé, pâte qui devient lisse, objet qui s'envole vers la liste…
+- **Une tape suffit partout**, le glisser marche aussi (les deux doivent être acceptés).
+- **Aide sur demande, puis automatique** : indice discret si rien ne se passe (≈ 10 s), plus appuyé ensuite.
+- **Sortie protégée** : quitter demande 2 tapes (géré par le kit).
+- **Grandes cibles** : au moins ≈ 12 vmin pour tout ce qui se touche.
+- **Durée de vie** : variantes à chaque partie, niveaux de difficulté, contenu tiré au hasard.
+- **Tablette d'abord** : paysage et portrait, plein écran, fonctionne hors ligne si possible.
+- **Retour immédiat** (< 100 ms) à chaque tape : une petite animation, toujours.
+
+CSS de base pour tout jeu :
+
+```css
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+* { -webkit-tap-highlight-color: transparent; }
+```
+
+## 4. Structure d'un jeu
+
+On sépare strictement **le contenu** (données, dessins) **du moteur**. Claude ne doit avoir à lire que le moteur pour modifier un comportement, et que le contenu pour ajouter une recette ou un tableau.
+
+```
+mon-jeu/
+├── CLAUDE.md          ← court : ce qui est propre au jeu + renvoi vers ce fichier
+├── README.md          ← pour humains : règles du jeu, contenu, fichiers
+├── index.html         ← la page, charge les scripts dans l'ordre (§ 5)
+├── style.css
+├── vendor/            ← bibliothèques copiées, versions figées (§ 5)
+├── thea-kit.js        ← copie du kit commun, jamais modifiée ici (§ 9)
+├── game.js            ← moteur : écrans, états, enchaînement
+├── gestures.js        ← gestes / interactions (un geste = une fonction)
+├── content.js         ← DONNÉES : recettes, tableaux, niveaux (pas de logique)
+├── art.js             ← DESSINS : fonctions qui renvoient du SVG (pas de logique)
+├── sounds/            ← bruitages (optionnel)
+├── sw.js + manifest   ← mode appli et hors ligne
+└── tools/             ← tests automatiques (§ 10)
+```
+
+Règles :
+- **Pas de fichier de plus de ~500 lignes de moteur.** Au-delà, découper par thème. Les fichiers de contenu (`art.js`, `content.js`) peuvent être plus gros : Claude les parcourt avec `grep`, il ne les lit pas en entier.
+- **Le contenu est déclaratif** : une recette ou un tableau est un objet de données, jamais du code. Ajouter du contenu ne doit pas toucher au moteur.
+- **Un état de jeu explicite** (`state = { screen, step, found, … }`) plutôt que des variables éparpillées.
+- **Pas de modules ES ni d'outil de construction** : des `<script>` classiques, dans l'ordre. Ça marche en double-cliquant sur `index.html`.
+- **Coordonnées relatives** : positions en `%` ou `vmin` de la scène, jamais en pixels fixes.
+
+Correspondance avec les jeux existants (nommage historique, à garder) :
+- cuisine : `recipes.js` = contenu, `art.js` = dessins, `steps.js` + `gestes.js` = gestes, `game.js` = moteur.
+- cherche : `scenes.js` = contenu, `decor.js` + `decor2.js` = dessins, `index.html` = moteur.
+
+## 5. Chargement des bibliothèques
+
+**Toujours copiées dans `vendor/`, jamais chargées depuis un CDN à l'exécution**, parce que :
+- les jeux fonctionnent hors ligne (service worker) ;
+- les sites sont derrière Cloudflare Access ;
+- une version figée ne change pas sous nos pieds.
+
+Récupération (une fois, depuis le dossier du jeu) :
+
+```sh
+mkdir -p vendor
+V=3.15.1
+for f in gsap Draggable InertiaPlugin MotionPathPlugin Flip; do
+  curl -fsSL "https://cdn.jsdelivr.net/npm/gsap@$V/dist/$f.min.js" -o "vendor/$f.min.js"
+done
+# optionnels, seulement si utilisés :
+# curl -fsSL https://cdn.jsdelivr.net/npm/gsap@$V/dist/Physics2DPlugin.min.js -o vendor/Physics2DPlugin.min.js
+# curl -fsSL https://cdn.jsdelivr.net/npm/gsap@$V/dist/MorphSVGPlugin.min.js  -o vendor/MorphSVGPlugin.min.js
+curl -fsSL https://cdn.jsdelivr.net/npm/howler@2.2.4/dist/howler.core.min.js -o vendor/howler.core.min.js
+curl -fsSL https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.js -o vendor/confetti.browser.js
+```
+
+Ordre dans `index.html` (en bas du `<body>`) :
+
+```html
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/Draggable.min.js"></script>
+<script src="vendor/InertiaPlugin.min.js"></script>
+<script src="vendor/MotionPathPlugin.min.js"></script>
+<script src="vendor/Flip.min.js"></script>
+<script src="vendor/howler.core.min.js"></script>     <!-- si sons -->
+<script src="vendor/confetti.browser.js"></script>    <!-- si fête -->
+<script src="thea-kit.js" data-home-pos="bottom-left"></script>
+<script src="content.js"></script>
+<script src="art.js"></script>
+<script src="gestures.js"></script>
+<script src="game.js"></script>
+```
+
+Et au début de `game.js` :
+
+```js
+gsap.registerPlugin(Draggable, InertiaPlugin, MotionPathPlugin, Flip);
+```
+
+Penser à ajouter les fichiers `vendor/*` (et `sounds/*`) dans la liste `FILES` de `sw.js`, puis incrémenter `VERSION`.
+
+**Claude ne lit jamais `vendor/`** : ce sont des fichiers minifiés, ils ne coûtent rien tant qu'on ne les ouvre pas.
+
+## 6. GSAP : aide-mémoire
+
+Doc officielle : https://gsap.com/docs/v3/ . Ci-dessous, les motifs utiles pour nos jeux. **Utiliser ces motifs au lieu de réécrire du code moteur.**
+
+### 6.1 Animation simple
+
+```js
+gsap.to(el, { x: 100, y: -50, scale: 1.2, rotation: 15, duration: 0.5, ease: 'back.out(2)' });
+gsap.from(el, { scale: 0, opacity: 0, duration: 0.4, ease: 'back.out(3)' });   // apparition « pop »
+gsap.fromTo(el, { y: -200 }, { y: 0, duration: 0.8, ease: 'bounce.out' });      // tombe et rebondit
+gsap.set(el, { xPercent: -50, yPercent: -50 });                                 // centrer sur son point
+```
+
+Easings utiles pour des tout-petits : `back.out(2)` (pop joyeux), `bounce.out` (chute), `elastic.out(1, 0.4)` (ressort), `power2.inOut` (déplacement doux), `sine.inOut` (balancement).
+
+### 6.2 Enchaîner : timelines (remplace les `setTimeout` en cascade)
+
+```js
+const tl = gsap.timeline({ onComplete: nextStep });
+tl.to(egg, { rotation: -20, duration: 0.15 })              // l'œuf tape le bord
+  .to(egg, { rotation: 0, duration: 0.15 })
+  .set(crack, { opacity: 1 })                              // fêlure
+  .addLabel('open', '+=0.2')
+  .to(shellL, { x: -30, rotation: -40, duration: 0.3 }, 'open')
+  .to(shellR, { x: 30, rotation: 40, duration: 0.3 }, 'open')   // en même temps
+  .fromTo(yolk, { y: 0, opacity: 1 }, { y: 120, duration: 0.5, ease: 'power2.in' }, 'open+=0.1')
+  .call(() => sfx.play('splash'));
+```
+
+Positions : `'<'` = en même temps que la précédente, `'+=0.2'` = 0,2 s après la fin, un label = à ce repère.
+Contrôle : `tl.pause()`, `tl.play()`, `tl.reverse()`, `tl.progress(1)` (aller à la fin, utile dans les tests), `tl.kill()`.
+
+### 6.3 Minuteries (remplace `setTimeout` / `setInterval`)
+
+```js
+let hint = gsap.delayedCall(10, showHint);   // indice après 10 s d'inactivité
+hint.restart(true);                           // l'enfant a agi : on repart à zéro
+hint.kill();                                  // étape finie
+gsap.to(btn, { scale: 1.15, repeat: -1, yoyo: true, duration: 0.6, ease: 'sine.inOut' });  // bouton qui « respire »
+```
+
+Avantage : tout s'arrête et se nettoie avec GSAP (§ 6.8), plus de minuterie fantôme qui se déclenche sur l'écran suivant.
+
+### 6.4 Glisser-déposer et tape : Draggable
+
+```js
+function makeDraggable(el, { targets, onDrop, onTap, accept = () => true }) {
+  return Draggable.create(el, {
+    type: 'x,y',
+    bounds: stage,
+    minimumMovement: 6,               // en dessous = c'est une tape, pas un glissé
+    zIndexBoost: true,                // l'objet saisi passe devant
+    onPress()  { gsap.to(el, { scale: 1.15, duration: 0.15 }); },
+    onClick()  { gsap.to(el, { scale: 1, duration: 0.15 }); onTap && onTap(el); },   // tape simple
+    onDrag()   { targets.forEach(t => t.classList.toggle('hover', this.hitTest(t, '40%'))); },
+    onRelease() {
+      const hit = targets.find(t => this.hitTest(t, '40%'));
+      targets.forEach(t => t.classList.remove('hover'));
+      if (hit && accept(el, hit)) {
+        onDrop(el, hit);
+      } else {
+        // pas au bon endroit : retour doux à la place de départ, sans punition
+        gsap.to(el, { x: 0, y: 0, scale: 1, duration: 0.4, ease: 'back.out(2)' });
+      }
+    },
+  })[0];
+}
+```
+
+- `this.hitTest(cible, '40%')` : vrai si au moins 40 % de l'objet recouvre la cible. Garder un seuil généreux pour des petits doigts.
+- Retour au départ : Draggable déplace l'élément avec `x`/`y` (transform), donc `x: 0, y: 0` = position d'origine.
+- Couper / réactiver : `drag.disable()`, `drag.enable()`, `drag.kill()` ; retrouver l'instance : `Draggable.get(el)`.
+- Glisser un objet SVG : ça marche sur un `<g>` ou un élément SVG, Draggable gère les coordonnées SVG.
+- Rotation au doigt (presse-agrumes, manivelle) : `type: 'rotation'`, et `this.rotation` dans `onDrag`.
+- « Tape OU glisse » (règle § 3) : `onClick` pour la tape, `onRelease` + `hitTest` pour le glissé. En mode tape, faire voler l'objet vers la cible avec `gsap.to` ou Flip (§ 6.6).
+
+### 6.5 Suivre une courbe : MotionPath
+
+```js
+// le lait qui coule du bocal au bol, l'objet trouvé qui s'envole vers la liste
+gsap.to(drop, {
+  duration: 0.9, ease: 'power1.in',
+  motionPath: { path: [{ x: 0, y: 0 }, { x: 60, y: -40 }, { x: 140, y: 80 }], curviness: 1.2 },
+});
+// suivre un tracé SVG existant :
+gsap.to(bird, { duration: 2, motionPath: { path: '#chemin', align: '#chemin', alignOrigin: [0.5, 0.5], autoRotate: true } });
+```
+
+### 6.6 Changer un élément de place en douceur : Flip
+
+Idéal pour « l'objet trouvé file dans la liste » ou « l'ingrédient va dans le bol » quand on change le DOM.
+
+```js
+const state = Flip.getState(item);
+list.appendChild(item);                         // on le range vraiment dans le DOM
+Flip.from(state, { duration: 0.6, ease: 'power2.inOut', scale: true });
+```
+
+### 6.7 Optionnel : physique et morphing
+
+```js
+// confettis maison, miettes, copeaux qui tombent (Physics2DPlugin)
+gsap.to(crumb, { duration: 1.2, physics2D: { velocity: 250, angle: -70, gravity: 900 } });
+// une forme qui se transforme (MorphSVGPlugin) : pâte en boule → pâte étalée
+gsap.to('#pate', { morphSVG: '#pate-etalee', duration: 0.8 });
+```
+
+Claude connaît moins bien ces deux modules : vérifier le rendu, et préférer un simple `scale`/`scaleY` si ça suffit.
+
+### 6.8 Nettoyer en changeant d'écran ou d'étape
+
+```js
+let ctx;
+function enterStep(step) {
+  ctx && ctx.revert();                   // annule TOUT ce qui a été créé dans l'étape précédente
+  ctx = gsap.context(() => {
+    // toutes les animations, timelines, delayedCall de l'étape sont créées ici
+  }, stage);
+}
+```
+
+Les instances Draggable : les `kill()` explicitement en sortie d'étape (garder la liste dans l'état de l'étape).
+
+### 6.9 Pièges connus
+
+- Ne pas mélanger une animation CSS (`transition`/`@keyframes` sur `transform`) et GSAP sur le même élément et la même propriété : ils se battent. CSS pour le décor qui bouge tout seul (nuages, herbes), GSAP pour tout ce qui réagit à l'enfant.
+- `transform` CSS d'origine (ex. `translate(-50%,-50%)`) : le déclarer à GSAP avec `gsap.set(el, { xPercent: -50, yPercent: -50 })` au lieu de le laisser dans le CSS, sinon GSAP l'écrase.
+- Éléments SVG : animer avec `x`, `y`, `rotation`, `scale` (GSAP gère `transformOrigin`), pas en changeant `cx`/`cy` à la main.
+
+## 7. Sons : Howler.js
+
+Doc : https://github.com/goldfire/howler.js . **Bruitages uniquement, jamais de voix.** Le jeu doit rester jouable son coupé.
+
+```js
+const sfx = new Howl({
+  src: ['sounds/sfx.webm', 'sounds/sfx.mp3'],
+  sprite: { pop: [0, 300], crack: [400, 500], splash: [1000, 700], ding: [1800, 1200] },  // [début ms, durée ms]
+  volume: 0.7,
+});
+sfx.play('crack');
+Howler.mute(true);    // tout couper
+```
+
+- Howler débloque l'audio tout seul au premier toucher (contrainte des navigateurs mobiles).
+- Un seul fichier « sprite » regroupant tous les bruitages = un seul téléchargement, et un seul fichier à mettre dans `sw.js`.
+- Sources de bruitages libres : packs Kenney (CC0) https://kenney.nl/assets?q=audio , freesound.org (vérifier la licence CC0 de chaque son).
+- Petits sons synthétisés existants (`AudioContext`, cherche et trouve) : on peut les garder. Pas d'obligation de migrer ce qui marche.
+
+## 8. Fête de fin : canvas-confetti
+
+Doc : https://github.com/catdad/canvas-confetti
+
+```js
+confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 }, disableForReducedMotion: true });
+// avec des emoji :
+const star = confetti.shapeFromText({ text: '⭐', scalar: 2 });
+confetti({ shapes: [star], scalar: 2, particleCount: 40, spread: 100 });
+```
+
+## 9. Le kit commun `thea-kit.js`
+
+Ce qu'il fait : bouton 🌈 retour à la liste (2 tapes), bouton 🔄 discret quand une nouvelle version est en ligne (vérifié toutes les 60 s), bouton plein écran. Réglages par attributs `data-*` sur la balise script (détail dans l'en-tête du fichier), et `TheaKit.dock(el)` pour ranger les boutons dans une barre du jeu.
+
+**Source unique : `thea-kit.js` à la racine du dépôt `jeux-thea`.** Chaque jeu en contient une **copie**, nécessaire parce que les jeux tournent hors ligne et derrière Cloudflare Access (un script chargé depuis un autre sous-domaine n'est pas fiable dans ces conditions).
+
+Règles :
+- **Ne jamais modifier la copie dans un jeu.** Modifier la source dans `jeux-thea`, puis recopier partout.
+- Contrôle : `python3 jeux-thea/tools/sync.py --check` signale toute copie qui diffère (🟡). Recopie : `python3 jeux-thea/tools/sync.py --kit`, **après** avoir vérifié que la différence n'est pas une correction à remonter dans la source.
+
+## 10. Tests avant mise en ligne
+
+**Aucune mise en ligne sans tests verts.** Les tests jouent le jeu dans un vrai navigateur sans écran (Playwright) et mesurent, parce que Claude ne peut pas toujours regarder les captures.
+
+Tests existants :
+- cuisine : `node tools/overlap-check.js` (rien ne se chevauche, 6 tailles d'écran) et `node tools/play-check.js [--only id1,id2]` (joue chaque recette jusqu'au bout). Prérequis : `npm i playwright-core`.
+- cherche : `node check.js` (contenu), `node layout-check.js` (7 tailles, tous les tableaux).
+
+Contrat de tout test (à respecter pour les nouveaux) :
+- dernière ligne `VERDICT: OK` ou `VERDICT: FAIL` ;
+- en cas d'échec, une ligne courte par problème (écran, élément, mesure) ;
+- **Claude ne lit que la fin** : `node tools/play-check.js 2>&1 | tail -20`.
+
+Ce qu'un nouveau jeu doit tester au minimum :
+1. **Chevauchements** : aucun bouton du kit ni guide sur un élément de jeu, à plusieurs tailles (paysage et portrait, tablette et téléphone).
+2. **Partie complète** : chaque niveau/contenu peut être terminé du début à la fin en simulant les tapes et les glissés.
+3. **Règles de réalisme** propres au jeu (ex. four froid refusé).
+
+Astuce GSAP pour les tests : `gsap.globalTimeline.timeScale(20)` accélère toutes les animations, et `tl.progress(1)` saute à la fin d'un enchaînement.
+
+Les **nouveaux dessins** restent à valider par Alban sur la tablette : un test ne dit pas si c'est joli.
+
+## 11. Mise en ligne
+
+Tous les sites sont derrière Cloudflare Access `*.montaigu.org`, hébergés sur Coolify (Dedibox), projet `thea`.
+
+| Site | Dépôt | Mise en ligne |
+|---|---|---|
+| thea.montaigu.org (accueil) | `AlbanMontaigu/jeux-thea` | `python3 deploy.py` (script local, hors dépôt) |
+| cherche.montaigu.org | `AlbanMontaigu/jeu-thea-cherche` | `python3 deploy.py` (script local, hors dépôt) |
+| cuisine.montaigu.org | `AlbanMontaigu/jeu-thea-cuisine` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py cuisine` |
+
+- **Un `git push` ne met pas en ligne** : pas de webhook.
+- Après une modification d'un jeu avec service worker : **incrémenter `VERSION` dans `sw.js`**.
+- Vérifier une mise en ligne : un `curl` public tombe sur la page Access (302) ; regarder les fichiers dans le conteneur.
+- Ajouter un jeu à l'accueil : une entrée dans le tableau `GAMES` de `index.html` du dépôt `jeux-thea`.
+- Infra d'un nouveau sous-domaine (app Coolify, ingress cloudflared, CNAME) : voir le README de `jeux-thea`.
+
+## 12. Économie de tokens : règles pour Claude
+
+Ce qui coûte, c'est relire du code et refaire des allers-retours. Donc :
+
+1. **Lire le `CLAUDE.md` du jeu, puis seulement la section utile de ce fichier.** Pas tout le dépôt.
+2. **Ne jamais lire en entier un fichier de contenu** (`art.js`, `decor*.js`, `recipes.js`, `scenes.js`) : `grep -n` sur le nom cherché, puis lire les lignes autour.
+3. **Ne jamais ouvrir `vendor/`** ni `node_modules/`.
+4. **Ne jamais réécrire ce que la pile fait déjà** : glisser-déposer → Draggable ; enchaînement → timeline ; attente → `delayedCall` ; déplacement d'un élément dans le DOM → Flip ; son → Howler. Si on se surprend à écrire un `pointermove` ou une cascade de `setTimeout`, c'est le signal.
+5. **Modifier par petites éditions ciblées**, jamais réécrire un fichier entier.
+6. **Tests : lire seulement la fin** (`| tail -20`). Lancer un sous-ensemble (`--only`) pendant le développement, tout à la fin.
+7. **Une modification = un sujet.** Migrer un geste à la fois, tests verts entre chaque.
+8. **Ajouter du contenu sans toucher au moteur** : si une nouvelle recette ou un nouveau tableau oblige à modifier le moteur, c'est que le moteur manque d'une option générique ; l'ajouter une fois.
+9. **Mettre à jour le README et le `CLAUDE.md` du jeu** quand la structure change, pour que la session suivante n'ait pas à redécouvrir.
+
+## 13. Migrer un jeu existant
+
+Pas de réécriture complète : migration progressive, le jeu reste jouable à chaque étape.
+
+1. Ajouter `vendor/` + les balises script (§ 5), sans rien changer d'autre. Tests verts, mise en ligne.
+2. Choisir **un** geste (ex. cuisine : « verser » ou « casser l'œuf »). Compter ses lignes avant.
+3. Le réécrire avec les motifs du § 6. Tests verts. Compter les lignes après. Validation par Alban sur la tablette.
+4. Si c'est convaincant : migrer le glisser-déposer commun (`draggable()` de `game.js`) vers Draggable, puis les autres gestes un par un.
+5. Remplacer les `setTimeout` d'indices et d'enchaînement par `delayedCall` / timelines.
+6. Supprimer le code mort au fur et à mesure.
+
+Ne pas migrer ce qui marche bien et ne coûte rien (animations CSS de décor, petits sons synthétisés).
+
+## 14. Ce qu'on n'utilise pas, et pourquoi
+
+| Outil | Pourquoi non |
+|---|---|
+| Phaser, KAPLAY, PixiJS (canvas) | Dessins rendus en image : SVG et emoji flous au zoom, tout à réécrire. KAPLAY seulement pour un jeu d'action (§ 2). |
+| React, Vue, Svelte | Inutile pour un jeu : ajoute un outil de construction et du code sans bénéfice. |
+| Vite / outil de construction | Les jeux doivent marcher en ouvrant `index.html`, et Coolify sert des fichiers statiques. |
+| Rive, Lottie | Les animations se fabriquent dans un éditeur externe, Claude ne sait pas les produire ; API changeante. |
+| CDN à l'exécution | Casse le hors-ligne et Cloudflare Access : copier dans `vendor/`. |
+| `speechSynthesis`, voix générées | Règle d'Alban : pas de voix robot. |
+| Texte d'instructions à l'écran | Théa ne lit pas. |
+
+## 15. Créer un nouveau jeu : check-list
+
+1. Type de jeu → § 2 (manipulation = ce framework, action = KAPLAY).
+2. Créer le dépôt `AlbanMontaigu/jeu-thea-<nom>` (public, comme les autres) avec la structure du § 4.
+3. `vendor/` (§ 5), copie de `thea-kit.js` (§ 9), CSS de base (§ 3).
+4. `CLAUDE.md` du jeu : copier celui d'un jeu existant et adapter la partie au-dessus des marqueurs `COMMUN` (court : fichiers, tests, mise en ligne, état de la migration). Puis `python3 ../jeux-thea/tools/sync.py` : il remplit le bloc commun et copie `docs/FRAMEWORK.md`.
+5. Contenu en données (`content.js`), dessins en fonctions SVG (`art.js`).
+6. Tests : chevauchements + partie complète (§ 10).
+7. Mise en ligne (§ 11) + entrée dans `GAMES` de l'accueil + icône.
+8. Note vault `2. Areas/Famille/Thea/Jeux de Théa.md` mise à jour.
+
+## 16. Workspace de développement
+
+Sur le Mac mini, `~/thea-jeux/` : un dossier par dépôt, isolé de tout le reste (aucun `CLAUDE.md` parent : pas de consignes étrangères chargées).
+
+```
+~/thea-jeux/
+├── CLAUDE.md            ← carte du workspace + bloc commun
+├── package.json         ← playwright-core partagé (node le trouve depuis chaque jeu)
+├── node_modules/
+├── jeux-thea/           ← accueil + source du framework, des consignes et du kit
+├── jeu-thea-cherche/
+└── jeu-thea-cuisine/
+```
+
+- **Sessions Claude Code / Happy** : démarrer dans le dossier du jeu (`~/thea-jeux/jeu-thea-cuisine`) pour ne charger que son `CLAUDE.md`. Démarrer à la racine seulement pour un travail transverse.
+- Tests : Chrome est dans `/Applications/Google Chrome.app` ; `playwright-core` dans `~/thea-jeux/node_modules` (`npm install` à la racine s'il manque).
+- Cloner sur une autre machine : cloner les dépôts côte à côte dans un même dossier, `npm i playwright-core` à côté, puis `python3 jeux-thea/tools/sync.py --check`. Les scripts `deploy.py` (accueil, cherche) ne sont pas dans les dépôts publics : la mise en ligne de ces deux-là se fait depuis le Mac mini.
