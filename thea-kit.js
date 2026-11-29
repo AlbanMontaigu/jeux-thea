@@ -1,8 +1,7 @@
 /* thea-kit.js — petit kit commun aux jeux de Théa (copié tel quel dans chaque jeu).
  *
  * 1. Bouton 🌈 « retour à la liste des jeux » (https://thea.montaigu.org).
- *    Anti-sortie accidentelle : 1re tape = le bouton grossit et clignote,
- *    2e tape dans les 2,5 s = on part. Une tape isolée ne fait rien.
+ *    Une tape suffit (Alban, 29/11/2026 ; avant : 2 tapes anti-sortie accidentelle).
  * 2. Numéro de build et mise à jour. La page porte son numéro de build dans
  *    <meta name="thea-build" content="AAAAMMJJ-HHMM-empreinte"> (écrit par jeux-thea/tools/build.py,
  *    jamais à la main). Le kit l'affiche en tout petit en bas de l'écran. Toutes les 60 s (et au
@@ -55,7 +54,6 @@
     'cursor:pointer;line-height:1;font-family:system-ui,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;' +
     '-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:transform .2s}' +
     '.tk-home{width:10vmin;height:10vmin;font-size:6vmin;background:rgba(255,255,255,.85);box-shadow:0 .6vmin 0 rgba(0,0,0,.15);opacity:.8}' +
-    '.tk-home.armed{transform:scale(1.45);opacity:1;animation:tk-pulse .5s ease-in-out infinite alternate}' +
     '.tk-upd{width:7vmin;height:7vmin;font-size:3.8vmin;background:rgba(255,255,255,.7);box-shadow:0 .4vmin 0 rgba(0,0,0,.12);opacity:.75;' +
     'animation:tk-fade .6s ease-out}' +
     '.tk-upd::after{content:"";position:absolute;top:.3vmin;right:.3vmin;width:1.8vmin;height:1.8vmin;border-radius:50%;background:#5fcf4f;border:.3vmin solid #fff}' +
@@ -72,14 +70,12 @@
     '.tk-btn.tk-docked{position:relative;top:auto;right:auto;bottom:auto;left:auto;margin:0;flex:none;z-index:auto;' +
     'width:var(--tk-size,8vmin);height:var(--tk-size,8vmin);font-size:calc(var(--tk-size,8vmin) * .6)}' +
     '.tk-btn.tk-docked.tk-fs{padding:calc(var(--tk-size,8vmin) * .22)}' +
-    '.tk-btn.tk-docked.armed{transform:scale(1.2)}' +
     /* numéro de build : minuscule, translucide, ne capte aucune tape */
     '.tk-build{position:fixed;z-index:2147483000;font:max(9px,1.4vmin)/1 system-ui,sans-serif;color:rgba(60,40,30,.4);' +
     'pointer-events:none;user-select:none;-webkit-user-select:none;white-space:nowrap}' +
     '.tk-build.tk-bottom-right{bottom:.5vmin;right:1vmin}.tk-build.tk-bottom-left{bottom:.5vmin;left:1vmin}' +
     '.tk-build.tk-bottom-center{bottom:.5vmin;left:50%;transform:translateX(-50%)}' +
     '.tk-build.tk-build-in{position:static;transform:none;margin:1vmin}' +
-    '@keyframes tk-pulse{to{transform:scale(1.12)}}' +
     '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}' +
     '@keyframes tk-fade{from{opacity:0}to{opacity:.75}}';
 
@@ -117,13 +113,9 @@
       home.className = 'tk-btn tk-home tk-' + (ds.homePos || 'top-left');
       home.setAttribute('aria-label', 'Tous les jeux');
       home.textContent = '🌈';
-      var armedT = null;
       home.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (home.classList.contains('armed')) { location.href = HUB; return; }
-        home.classList.add('armed');
-        clearTimeout(armedT);
-        armedT = setTimeout(function () { home.classList.remove('armed'); }, 2500);
+        location.href = HUB;   // une tape suffit (Alban, 29/11/2026)
       });
       track(home, function () { document.body.appendChild(home); });
     }
@@ -163,7 +155,7 @@
       });
       // Plein écran par défaut : 1re tape n'importe où (sauf sur le bouton lui-même, qui gère seul).
       var autoTap = function (e) {
-        if (!autoFs || isFs() || fs.contains(e.target)) return;
+        if (!autoFs || isFs() || (e.target.closest && e.target.closest('.tk-btn'))) return;
         enterFs();
       };
       document.addEventListener('pointerup', autoTap, true);
