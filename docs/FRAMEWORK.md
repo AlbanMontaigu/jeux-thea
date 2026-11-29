@@ -375,7 +375,11 @@ Tous les sites sont derrière Cloudflare Access `*.montaigu.org`, hébergés sur
 | cherche.montaigu.org | `AlbanMontaigu/jeu-thea-cherche` | `python3 deploy.py` (script local, hors dépôt) |
 | cuisine.montaigu.org | `AlbanMontaigu/jeu-thea-cuisine` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py cuisine` |
 | habille.montaigu.org | `AlbanMontaigu/jeu-thea-habille` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py habille` (app Coolify créée par Clawd le 29/11/2026, comme la cuisine) |
+| veto.montaigu.org | `AlbanMontaigu/jeu-thea-veto` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py veto` |
 | dessine.montaigu.org | `AlbanMontaigu/jeu-thea-dessine` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py dessine` (app Coolify clonée de `veto` le 29/11/2026) |
+
+- **Où et comment** : depuis le Mac mini uniquement. `coolify-deploy.py` passe par SSH root sur la Dedibox (`php artisan tinker`, l'équivalent du bouton « Deploy ») car l'API HTTP de Coolify répond 403 : ne pas l'essayer. Il déploie le dernier commit **poussé** et attend la fin (`--no-wait` pour rendre la main, `--force` pour reconstruire le même commit, `--list` pour les noms, uuid et statuts).
+- **Vérifier le commit en ligne** (mode GitHub) : `python3 ~/.openclaw/scripts/dedibox.py exec "docker ps --format '{{.Image}} {{.Status}}' | grep <uuid>"` → `<uuid>:<sha>` doit égaler `git rev-parse HEAD`. Mode `deploy.py` (image `latest`) : `docker exec` + `grep` d'un fichier dans `/usr/share/nginx/html`.
 
 - **Un `git push` ne met pas en ligne** : pas de webhook.
 - **Numéro de build** : après toute modification du jeu, avant le commit, `python3 ../jeux-thea/tools/build.py` (depuis le jeu). L'empreinte porte sur les fichiers servis (pas `docs/`, `tools/`, `*.md`, `*.py`) : le numéro ne change que si le contenu change. Il met aussi la `VERSION` de `sw.js` au même numéro (plus rien à incrémenter à la main). Garde-fous : `--check` (exit 1 si pas à jour), appelé par les `deploy.py` (refus de mettre en ligne) et par `play-check.js` de la cuisine.
@@ -457,12 +461,16 @@ Sur le Mac mini, `~/thea-jeux/` : un dossier par dépôt, isolé de tout le rest
 
 ```
 ~/thea-jeux/
-├── CLAUDE.md            ← carte du workspace + bloc commun
-├── package.json         ← playwright-core partagé (node le trouve depuis chaque jeu)
+├── CLAUDE.md            ← lien → jeux-thea/workspace/CLAUDE.md (carte du workspace + bloc commun)
+├── package.json         ← lien → jeux-thea/workspace/ (playwright-core partagé)
 ├── node_modules/
 ├── jeux-thea/           ← accueil + source du framework, des consignes et du kit
+│   └── workspace/       ← fichiers de la racine versionnés (+ prompts/)
 ├── jeu-thea-cherche/
-└── jeu-thea-cuisine/
+├── jeu-thea-cuisine/
+├── jeu-thea-habille/
+├── jeu-thea-veto/
+└── jeu-thea-dessine/
 ```
 
 - **Sessions Claude Code / Happy** : démarrer dans le dossier du jeu (`~/thea-jeux/jeu-thea-cuisine`) pour ne charger que son `CLAUDE.md`. Démarrer à la racine seulement pour un travail transverse.
