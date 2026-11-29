@@ -72,7 +72,8 @@ Règles d'Alban, toutes validées. **Non négociables.**
 - **Pas d'échec** : une mauvaise tape fait gigoter l'objet ou l'ours dit « non » de la tête, sans punition ni perte.
 - **Réalisme des gestes** : en versant, le récipient d'arrivée est **en dessous** et le bol passe devant ; le four **s'allume avant** d'enfourner ; la poêle se pose puis on allume le feu.
 - **Chaque geste a un résultat visible** : œuf cassé, pâte qui devient lisse, objet qui s'envole vers la liste…
-- **Une tape suffit partout**, le glisser marche aussi (les deux doivent être acceptés).
+- **Déplacer un objet = le glisser à sa place** (décision d'Alban du 29/11/2026 : « c'est terminé les clics qui font tout »). Une tape seule ne le déplace pas : elle le fait sauter vers sa cible pour montrer où aller. Les gestes se font vraiment (tourner, frotter…) ; ceux qui sont des tapes dans la vie (couper, casser l'œuf, appuyer sur un bouton) restent des tapes.
+- **Mode facile** (bouton pour les parents, 2 tapes, retenu sur la tablette) : une tape suffit pour déplacer et fait avancer les gestes. Exemple : cuisine, `Mode` dans `game.js`, bouton 🐣 de l'accueil.
 - **Aide sur demande, puis automatique** : indice discret si rien ne se passe (≈ 10 s), plus appuyé ensuite.
 - **Sortie protégée** : quitter demande 2 tapes (géré par le kit).
 - **Grandes cibles** : au moins ≈ 12 vmin pour tout ce qui se touche.
@@ -243,7 +244,7 @@ function makeDraggable(el, { targets, onDrop, onTap, accept = () => true }) {
 - Couper / réactiver : `drag.disable()`, `drag.enable()`, `drag.kill()` ; retrouver l'instance : `Draggable.get(el)`.
 - Glisser un objet SVG : ça marche sur un `<g>` ou un élément SVG, Draggable gère les coordonnées SVG.
 - Rotation au doigt (presse-agrumes, manivelle) : `type: 'rotation'`, et `this.rotation` dans `onDrag`.
-- « Tape OU glisse » (règle § 3) : `onClick` pour la tape, `onRelease` + `hitTest` pour le glissé. En mode tape, faire voler l'objet vers la cible avec `gsap.to` ou Flip (§ 6.6).
+- Glisser obligatoire, tape en mode facile (règle § 3) : `onRelease` + `hitTest` pour le glissé ; `onClick` pour la tape → en mode facile faire voler l'objet vers la cible (`gsap.to` ou Flip, § 6.6), sinon un petit saut vers la cible et retour.
 
 ### 6.5 Suivre une courbe : MotionPath
 

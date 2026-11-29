@@ -35,7 +35,7 @@ Théa, **3 ans**, sur tablette. Elle ne lit pas.
 - **Jamais un bouton posé sur un élément de jeu**, ni un élément sur un autre (contrôlé par test).
 - **Pas d'échec** : une erreur fait gigoter l'objet ou dire « non » au guide, rien de plus.
 - **Gestes réalistes** : en versant, le récipient d'arrivée est en dessous ; le four s'allume avant d'enfourner ; etc.
-- **Chaque geste a un résultat visible.** Une tape suffit partout, le glisser marche aussi.
+- **Chaque geste a un résultat visible.** Déplacer un objet = le **glisser** à sa place ; une tape seule ne déplace qu'en **mode facile** (bouton pour les parents). Les gestes qui sont des tapes dans la vie (couper, casser l'œuf, appuyer sur un bouton) restent des tapes (Alban, 29/11/2026).
 - Grandes cibles (≈ 12 vmin min.), retour immédiat à chaque tape, aide visuelle si rien ne se passe (≈ 10 s).
 
 ### Pile technique → FRAMEWORK § 2, 5, 6
