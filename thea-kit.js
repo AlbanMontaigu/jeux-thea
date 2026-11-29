@@ -11,8 +11,12 @@
  *    avec une pastille verte, sans clignoter) ; une tape = rechargement propre (vide aussi le cache
  *    hors ligne du jeu s'il en a un). Page sans numéro : ni affichage ni 🔄 (avertissement console).
  *
- * 3. Bouton plein écran (4 coins qui s'écartent ; une fois en plein écran, ils se resserrent
- *    et une tape en sort). Caché si le navigateur ne sait pas faire (iPhone).
+ * 3. Plein écran PAR DÉFAUT (Alban, 29/11/2026) : le navigateur exige un geste, donc la 1re tape
+ *    n'importe où dans la page passe en plein écran (au lever du doigt, le geste du jeu n'est pas
+ *    coupé). S'il en sort (geste retour de la tablette…), la tape suivante l'y remet. Seule une
+ *    sortie par le bouton plein écran coupe ce retour automatique (jusqu'à ce qu'on y rentre par
+ *    le bouton). Bouton plein écran : 4 coins qui s'écartent ; en plein écran ils se resserrent et
+ *    une tape en sort. Rien de tout ça si le navigateur ne sait pas faire (iPhone).
  *
  * Réglages par attributs sur la balise <script> :
  *   data-home="none"            pas de bouton 🌈 (ex. sur la page d'accueil elle-même)
@@ -21,7 +25,8 @@
  *   data-update="auto"         nouvelle version = rechargement automatique, sans 🔄 (accueil : rien à
  *                               perdre ; jamais dans un jeu, ça couperait une partie). Une seule tentative
  *                               par numéro de build : si la page rechargée est encore l'ancienne, 🔄 apparaît
- *   data-fs="none"              pas de bouton plein écran
+ *   data-fs="none"              pas de bouton plein écran (ni plein écran automatique)
+ *   data-fs-auto="off"          bouton seul, pas de plein écran automatique à la 1re tape
  *   data-fs-pos="top-left"      coin du bouton plein écran ; s'il est dans le même coin que 🌈,
  *                               il se met juste à côté
  *   data-fs-after="#home"       au lieu d'un coin : bouton posé dans la page, juste après cet élément
@@ -139,14 +144,30 @@
       fs.setAttribute('aria-label', 'Plein écran');
       var paint = function () { fs.innerHTML = isFs() ? FS_OUT : FS_IN; };
       paint();
-      fs.addEventListener('click', function (e) {
-        e.stopPropagation();
+      var enterFs = function () {
         try {
-          var p = isFs() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
-                         : (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+          var p = (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
           if (p && p.catch) p.catch(function () {});
         } catch (err) { /* refusé : tant pis */ }
+      };
+      var autoFs = ds.fsAuto !== 'off';
+      fs.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (isFs()) {
+          autoFs = false;   // sortie voulue par un parent : on ne l'y remet plus tout seul
+          try {
+            var p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            if (p && p.catch) p.catch(function () {});
+          } catch (err) { /* tant pis */ }
+        } else { autoFs = ds.fsAuto !== 'off'; enterFs(); }
       });
+      // Plein écran par défaut : 1re tape n'importe où (sauf sur le bouton lui-même, qui gère seul).
+      var autoTap = function (e) {
+        if (!autoFs || isFs() || fs.contains(e.target)) return;
+        enterFs();
+      };
+      document.addEventListener('pointerup', autoTap, true);
+      document.addEventListener('touchend', autoTap, true);
       document.addEventListener('fullscreenchange', paint);
       document.addEventListener('webkitfullscreenchange', paint);
       track(fs, function () { if (after) after.parentNode.insertBefore(fs, after.nextSibling); else document.body.appendChild(fs); });
