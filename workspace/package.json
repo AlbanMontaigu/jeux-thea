@@ -1,0 +1,8 @@
+{
+  "name": "thea-jeux-workspace",
+  "private": true,
+  "description": "Dépendances de test partagées par les jeux de Théa (node résout ../node_modules depuis chaque jeu).",
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}
