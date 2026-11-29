@@ -331,7 +331,7 @@ confetti({ shapes: [star], scalar: 2, particleCount: 40, spread: 100 });
 
 ## 9. Le kit commun `thea-kit.js`
 
-Ce qu'il fait : bouton 🌈 retour à la liste (2 tapes), bouton plein écran, numéro de build affiché en tout petit en bas de l'écran, et bouton 🔄 discret qui n'apparaît que si le numéro de build du `index.html` du serveur diffère de celui de la page (vérifié toutes les 60 s et au retour sur l'onglet). Réglages par attributs `data-*` sur la balise script (détail dans l'en-tête du fichier), `TheaKit.dock(el)` pour ranger les boutons dans une barre du jeu, `TheaKit.buildIn(el)` pour ranger le numéro de build dans un coin libre du jeu (quand le bas de l'écran est au jeu).
+Ce qu'il fait : bouton 🌈 retour à la liste (2 tapes), bouton plein écran, numéro de build affiché en tout petit en bas de l'écran, et bouton 🔄 discret qui n'apparaît que si le numéro de build du `index.html` du serveur diffère de celui de la page (vérifié toutes les 60 s, au retour sur l'onglet, au retour du focus et quand le navigateur ressort la page de son cache arrière/avant). L'accueil a `data-update="auto"` : pas de 🔄, il se recharge tout seul dès qu'une nouvelle version est en ligne (une seule tentative par numéro, puis 🔄 en secours) ; jamais dans un jeu, ça couperait la partie. Réglages par attributs `data-*` sur la balise script (détail dans l'en-tête du fichier), `TheaKit.dock(el)` pour ranger les boutons dans une barre du jeu, `TheaKit.buildIn(el)` pour ranger le numéro de build dans un coin libre du jeu (quand le bas de l'écran est au jeu).
 
 Le numéro de build vit dans `index.html` : `<meta name="thea-build" content="AAAAMMJJ-HHMM-empreinte">`, écrit par `jeux-thea/tools/build.py` (§ 11), **jamais à la main**. Sans lui, ni affichage ni 🔄.
 

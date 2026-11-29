@@ -18,6 +18,9 @@
  *   data-home="none"            pas de bouton 🌈 (ex. sur la page d'accueil elle-même)
  *   data-home-pos="top-left"    top-left | top-right | bottom-left | bottom-right
  *   data-update-pos="top-right"   top-right (défaut) | top-center | bottom-center | autres coins
+ *   data-update="auto"         nouvelle version = rechargement automatique, sans 🔄 (accueil : rien à
+ *                               perdre ; jamais dans un jeu, ça couperait une partie). Une seule tentative
+ *                               par numéro de build : si la page rechargée est encore l'ancienne, 🔄 apparaît
  *   data-fs="none"              pas de bouton plein écran
  *   data-fs-pos="top-left"      coin du bouton plein écran ; s'il est dans le même coin que 🌈,
  *                               il se met juste à côté
@@ -178,8 +181,23 @@
     function check() {
       if (!BUILD || shown || document.hidden) return;
       serverBuild().then(function (b) {
-        if (b && b !== BUILD) showUpdate();
+        if (!b || b === BUILD) return;
+        // auto : une seule tentative par numéro de build (si la page rechargée est encore l'ancienne, on
+        // ne boucle pas : le bouton 🔄 prend le relais)
+        var key = 'tk-auto-' + location.pathname, tried = null;
+        try { tried = sessionStorage.getItem(key); } catch (err) {}
+        if (ds.update === 'auto' && tried !== b) {
+          try { sessionStorage.setItem(key, b); } catch (err) {}
+          doUpdate();
+        } else showUpdate();
       }).catch(function () { /* hors ligne, session Access expirée… on réessaiera */ });
+    }
+    // vide les caches, réveille le service worker, recharge (bouton 🔄 ou data-update="auto")
+    function doUpdate() {
+      shown = true;
+      var clear = (window.caches && caches.keys) ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+      var sw = (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); }) : Promise.resolve();
+      Promise.all([clear, sw]).catch(function () {}).then(function () { location.reload(); });
     }
     function showUpdate() {
       shown = true;
@@ -190,15 +208,16 @@
       b.addEventListener('click', function (e) {
         e.stopPropagation();
         b.disabled = true;
-        var clear = (window.caches && caches.keys) ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
-        var sw = (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); }) : Promise.resolve();
-        Promise.all([clear, sw]).catch(function () {}).then(function () { location.reload(); });
+        doUpdate();
       });
       track(b, function () { document.body.appendChild(b); });
     }
     check();
     setInterval(check, PERIOD);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    // page restaurée depuis le cache arrière/avant (bfcache) : pas de rechargement, donc on revérifie
+    window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });
+    window.addEventListener('focus', check);
     window.addEventListener('online', check);
   });
 })();
