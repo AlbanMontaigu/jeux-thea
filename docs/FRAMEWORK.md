@@ -375,6 +375,7 @@ Tous les sites sont derrière Cloudflare Access `*.montaigu.org`, hébergés sur
 | cherche.montaigu.org | `AlbanMontaigu/jeu-thea-cherche` | `python3 deploy.py` (script local, hors dépôt) |
 | cuisine.montaigu.org | `AlbanMontaigu/jeu-thea-cuisine` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py cuisine` |
 | habille.montaigu.org | `AlbanMontaigu/jeu-thea-habille` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py habille` (app Coolify créée par Clawd le 29/11/2026, comme la cuisine) |
+| dessine.montaigu.org | `AlbanMontaigu/jeu-thea-dessine` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py dessine` (app Coolify clonée de `veto` le 29/11/2026) |
 
 - **Un `git push` ne met pas en ligne** : pas de webhook.
 - **Numéro de build** : après toute modification du jeu, avant le commit, `python3 ../jeux-thea/tools/build.py` (depuis le jeu). L'empreinte porte sur les fichiers servis (pas `docs/`, `tools/`, `*.md`, `*.py`) : le numéro ne change que si le contenu change. Il met aussi la `VERSION` de `sw.js` au même numéro (plus rien à incrémenter à la main). Garde-fous : `--check` (exit 1 si pas à jour), appelé par les `deploy.py` (refus de mettre en ligne) et par `play-check.js` de la cuisine.
