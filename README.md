@@ -2,6 +2,7 @@
 
 https://thea.montaigu.org (derrière Cloudflare Access `*.montaigu.org`)
 
+- Mise en page (06/12/2026) : tout tient sur un écran, sans défilement — grille dont `layout()` choisit le nombre de colonnes (cartes les plus grandes), raccourcis dans la carte, tailles en `cqmin` (relatives à la carte) ; plus de 5 raccourcis = classe `many` (icône et ronds plus petits)
 - Ajouter un jeu : une entrée dans le tableau `GAMES` de `index.html` (nom, icône, url, raccourcis), puis `python3 deploy.py`
 - Raccourcis : ronds sous chaque jeu = accès direct à un tableau (`https://cherche.montaigu.org/#s=N`) ; le manifeste déclare aussi des raccourcis d'icône (appui long sur l'icône une fois la page ajoutée à l'écran d'accueil Android)
 - Cuisine : https://cuisine.montaigu.org — app Coolify `cuisine` (uuid `rdgnkystp9rkas0qbxybhn7f`), construite depuis le dépôt public `AlbanMontaigu/jeu-thea-cuisine` (branche main, build pack static, nginx avec Cache-Control no-cache). Pas de webhook : après un push, `python3 ~/.openclaw/scripts/coolify-deploy.py cuisine`
