@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="thea-build" content="20261206-0029-e4120b">
+<meta name="thea-build" content="20261206-0035-7320b2">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#ff9ec4">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,27 +23,35 @@ body{background:linear-gradient(#8fd3ff 0%,#c9ecff 45%,#ffe7f1 100%);overflow-x:
 .ground{position:fixed;left:-10vw;right:-10vw;bottom:-14vh;height:30vh;background:radial-gradient(ellipse at 50% 0,#8fdc6a,#5fb447 70%);border-radius:50% 50% 0 0;z-index:0}
 @keyframes drift{from{transform:translateX(-40vw)}to{transform:translateX(140vw)}}
 
-main{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vmin;padding:5vmin 3vmin 18vh}
-h1{font-size:7vmin;letter-spacing:.3vmin;color:#fff;text-shadow:0 .5vmin 0 #e05a95,0 1vmin 2vmin rgba(0,0,0,.15)}
+/* tout tient sur un écran : la grille prend la place restante, le nombre de colonnes est calculé (layout()) */
+html,body{height:100%;overflow:hidden}
+main{position:relative;z-index:1;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;gap:1.6vmin;padding:max(1.6vmin,env(safe-area-inset-top)) 2vmin max(2vmin,env(safe-area-inset-bottom))}
+h1{flex:none;font-size:clamp(18px,5vmin,44px);letter-spacing:.3vmin;color:#fff;text-shadow:0 .4vmin 0 #e05a95,0 1vmin 2vmin rgba(0,0,0,.15)}
 h1 span{display:inline-block;animation:bob 2.4s ease-in-out infinite}
 h1 span:nth-child(2n){animation-delay:.3s}
 
-.games{display:flex;flex-wrap:wrap;gap:4vmin;justify-content:center}
-.game{position:relative;display:flex;flex-direction:column;align-items:center;gap:2vmin;padding:3.5vmin 4vmin 3vmin;min-width:46vmin;border-radius:6vmin;background:#fff;box-shadow:0 1.6vmin 0 rgba(0,0,0,.12);text-decoration:none;color:inherit;transition:transform .15s}
-.game:active{transform:scale(.95)}
-.game .big{font-size:22vmin;line-height:1;filter:drop-shadow(0 1vmin .8vmin rgba(0,0,0,.2));animation:bob 2.6s ease-in-out infinite}
-.game .name{font-size:3.6vmin;font-weight:700;opacity:.8}
+.games{flex:1;min-height:0;width:100%;max-width:1400px;display:grid;gap:2vmin}
+/* carte = cellule de la grille ; tailles internes en cqmin (relatives à la carte) */
+.card{container-type:size;min-width:0;min-height:0;border-radius:4vmin;background:#fff;box-shadow:0 1vmin 0 rgba(0,0,0,.12);overflow:hidden}
+.card-in{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqmin;padding:4cqmin}
+.game{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqmin;text-decoration:none;color:inherit;transition:transform .15s}
+.game:active{transform:scale(.93)}
+.game .big{font-size:36cqmin;line-height:1;filter:drop-shadow(0 1cqmin .8cqmin rgba(0,0,0,.2));animation:bob 2.6s ease-in-out infinite}
+.card.many .big{font-size:26cqmin}
+.game .name{font-size:clamp(11px,8cqmin,30px);font-weight:700;opacity:.8;text-align:center;line-height:1.1}
 .game.soon{opacity:.55;filter:grayscale(.5);pointer-events:none}
 .game.soon::after{content:"bientôt";position:absolute;top:2vmin;right:3vmin;font-size:2.6vmin;background:#ffd54f;color:#5a3a6e;padding:.5vmin 1.8vmin;border-radius:3vmin;font-weight:700}
 
 /* raccourcis : lancent directement un tableau précis */
-.shorts{display:flex;flex-wrap:wrap;gap:1.6vmin;justify-content:center;max-width:56vmin}
-.shorts a{display:flex;align-items:center;justify-content:center;width:10vmin;height:10vmin;font-size:6vmin;border-radius:50%;background:#fff3c4;box-shadow:0 .6vmin 0 rgba(0,0,0,.1);text-decoration:none;transition:transform .15s}
+.shorts{flex:none;display:flex;flex-wrap:wrap;gap:2cqmin;justify-content:center;max-width:100%}
+.shorts a{display:flex;align-items:center;justify-content:center;width:15cqmin;height:15cqmin;font-size:9cqmin;border-radius:50%;background:#fff3c4;box-shadow:0 .8cqmin 0 rgba(0,0,0,.1);text-decoration:none;transition:transform .15s}
+.card.many .shorts a{width:13cqmin;height:13cqmin;font-size:8cqmin}
 .shorts a:active{transform:scale(.88)}
 .shorts a.l2{background:#d9f2ff}.shorts a.l3{background:#ffe0ec}
 
-@keyframes bob{50%{transform:translateY(-1.5vmin)}}
-@media (orientation:portrait){ .game{min-width:70vmin} h1{font-size:9vmin} }
+@keyframes bob{50%{transform:translateY(-1.5cqmin)}}
+h1 span{animation-name:bobh}
+@keyframes bobh{50%{transform:translateY(-.8vmin)}}
 </style>
 </head>
 <body>
@@ -114,8 +122,10 @@ const GAMES = [
 
 const box = document.getElementById('games');
 GAMES.forEach(g => {
-  const wrap = document.createElement('div');
-  wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:2.5vmin';
+  const card = document.createElement('div');
+  card.className = 'card' + ((g.shortcuts||[]).length > 5 ? ' many' : '');
+  const wrap = document.createElement('div'); wrap.className = 'card-in';
+  card.appendChild(wrap);
   const a = document.createElement('a');
   a.className = 'game' + (g.soon ? ' soon' : '');
   a.href = g.url || '#';
@@ -126,8 +136,25 @@ GAMES.forEach(g => {
     g.shortcuts.forEach(sc => { const l = document.createElement('a'); l.href = sc.url; l.className = 'l' + (sc.lvl||1); l.textContent = sc.icon; s.appendChild(l); });
     wrap.appendChild(s);
   }
-  box.appendChild(wrap);
+  box.appendChild(card);
 });
+
+/* nombre de colonnes : celui qui donne les cartes les plus grandes (côté le plus court maximal) */
+function layout(){
+  const n = GAMES.length, W = box.clientWidth, H = box.clientHeight, gap = parseFloat(getComputedStyle(box).rowGap) || 0;
+  let best = 1, bestScore = -1;
+  for(let c = 1; c <= n; c++){
+    const r = Math.ceil(n / c), cw = (W - gap*(c-1)) / c, ch = (H - gap*(r-1)) / r;
+    const score = Math.min(cw, ch * 1.15);   // léger bonus aux cartes plus hautes que larges
+    if(score > bestScore){ bestScore = score; best = c; }
+  }
+  const rows = Math.ceil(n / best);
+  box.style.gridTemplateColumns = `repeat(${best},minmax(0,1fr))`;
+  box.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`;
+}
+layout();
+addEventListener('resize', layout);
+addEventListener('orientationchange', () => setTimeout(layout, 200));
 </script>
 </body>
 </html>
