@@ -41,6 +41,19 @@
  * TheaKit.dock(null) les remet à leur place d'origine. Sans appel à dock(), rien ne change.
  * TheaKit.buildIn(element) range de même le numéro de build dans un élément du jeu (ex. un coin libre
  * d'un en-tête, quand le bas de l'écran est occupé par le jeu) ; TheaKit.buildIn(null) le remet en bas.
+ *
+ * 4. Bouton d'aide 👆 (Alban, 06/12/2026 : « l'aide ne doit pas venir seule »). L'aide d'un jeu ne
+ *    s'affiche QUE quand l'enfant tape ce bouton ; si rien ne se passe pendant `idle` secondes, seul le
+ *    bouton bouge (classe tk-nudge : il se dandine, bordure orange), il ne montre rien du jeu.
+ *      var aide = TheaKit.help({ into: el, onAsk: fn, idle: 10 });
+ *    into  : conteneur du jeu où poser le bouton (zone réservée, jamais sur le jeu) ; sans lui : coin bas gauche
+ *    onAsk : appelé à la tape sur le bouton → le jeu montre son aide la plus claire, jusqu'à ce que l'enfant agisse
+ *    idle  : secondes sans rien faire avant que le bouton bouge (défaut 10)
+ *    aide.arm()  : nouvelle consigne / l'enfant a agi → le compte repart, le bouton se calme
+ *    aide.stop() : plus rien à aider (menu, fin de partie) → ni compte ni dandinement
+ *    aide.nudge() : le bouton bouge tout de suite (ex. un coup refusé : on montre où demander de l'aide)
+ *    Toute tape dans la page (hors bouton) calme le bouton et relance le compte, tant qu'une consigne est
+ *    armée et que l'aide n'a pas déjà été demandée pour elle. Taille : variable CSS --tk-help-size (12vmin).
  */
 (function () {
   'use strict';
@@ -76,6 +89,14 @@
     '.tk-build.tk-bottom-right{bottom:.5vmin;right:1vmin}.tk-build.tk-bottom-left{bottom:.5vmin;left:1vmin}' +
     '.tk-build.tk-bottom-center{bottom:.5vmin;left:50%;transform:translateX(-50%)}' +
     '.tk-build.tk-build-in{position:static;transform:none;margin:1vmin}' +
+    /* bouton d'aide 👆 (main du doigt tendu, même dessin que la cuisine) et son dandinement */
+    '.tk-help{position:relative;flex:none;width:var(--tk-help-size,12vmin);height:var(--tk-help-size,12vmin);padding:0;background:#fff;' +
+    'border:.6vmin solid #ff8fb1;box-shadow:0 .8vmin 0 #ffb3cd}' +
+    '.tk-help.tk-free{position:fixed;z-index:2147483000;left:2vmin;bottom:2vmin}' +
+    '.tk-help svg{width:65%;height:65%;display:block}.tk-help:active{transform:translateY(.6vmin);box-shadow:none}' +
+    '.tk-help.tk-nudge{animation:tk-nudge 1.4s ease-in-out infinite;border-color:#ff9f1c;box-shadow:0 0 0 1vmin #ffd23f,0 .8vmin 0 #ffb3cd}' +
+    '@keyframes tk-nudge{0%,60%,100%{transform:none}10%{transform:rotate(-14deg) scale(1.15)}20%{transform:rotate(14deg) scale(1.15)}' +
+    '30%{transform:rotate(-10deg) scale(1.1)}40%{transform:rotate(8deg)}}' +
     '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}' +
     '@keyframes tk-fade{from{opacity:0}to{opacity:.75}}';
 
@@ -97,9 +118,45 @@
     tag.classList.toggle(tagPos, !tagHost);        // rangé, il perd son coin (sinon top/left du jeu + bottom/right du coin l'étirent)
     (tagHost || document.body).appendChild(tag);
   }
+  var HAND = '<svg viewBox="0 0 100 100"><path d="M40 8 Q48 2 54 8 L56 46 Q62 40 70 44 Q78 42 82 50 Q90 50 90 60 L88 80 Q84 96 64 96 L50 96 ' +
+    'Q36 96 30 84 L18 62 Q14 54 22 52 Q28 52 34 60 L36 64 L36 14 Q36 10 40 8Z" fill="#ffe0c2" stroke="#5b3a29" stroke-width="4" stroke-linejoin="round"/>' +
+    '<path d="M56 46 L57 62 M70 44 L71 62" stroke="#5b3a29" stroke-width="3" stroke-linecap="round"/></svg>';
+  /* 4. bouton d'aide : l'aide ne vient jamais seule */
+  function help(o) {
+    o = o || {};
+    var idle = o.idle > 0 ? o.idle : 10, timer = null, armed = false, asked = false;
+    var b = document.createElement('button');
+    b.className = 'tk-btn tk-help' + (o.into ? '' : ' tk-free');
+    b.setAttribute('aria-label', 'Montre-moi');
+    b.innerHTML = HAND;
+    (o.into || document.body).appendChild(b);
+    // attente = gsap.delayedCall si le jeu a GSAP (les tests accélèrent le temps du jeu), sinon setTimeout
+    function calm() { if (timer) { if (timer.kill) timer.kill(); else clearTimeout(timer); } timer = null; b.classList.remove('tk-nudge'); }
+    function fire() { timer = null; b.classList.add('tk-nudge'); }
+    function count() { calm(); if (armed && !asked) timer = window.gsap ? gsap.delayedCall(idle, fire) : setTimeout(fire, idle * 1000); }
+    b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    b.addEventListener('click', function (e) {
+      e.stopPropagation(); calm(); asked = true;
+      if (o.onAsk) o.onAsk();
+    });
+    document.addEventListener('pointerdown', function () { if (armed && !asked) count(); else calm(); }, true);
+    return {
+      button: b,
+      arm: function () { armed = true; asked = false; count(); },
+      stop: function () { armed = false; asked = false; calm(); },
+      nudge: function () { if (armed && !asked) { calm(); fire(); } },   // tout de suite (ex. coup refusé qui bloquerait)
+      nudging: function () { return b.classList.contains('tk-nudge'); }
+    };
+  }
   window.TheaKit = {
     dock: function (el) { dockEl = el || null; btns.forEach(put); },
-    buildIn: function (el) { tagHost = el || null; putTag(); }
+    buildIn: function (el) { tagHost = el || null; putTag(); },
+    // appelé depuis le script du jeu (fin de page) : le bouton existe tout de suite ; sinon il arrive au chargement
+    help: function (o) {
+      var h = {button: null, arm: function () { h.pending = 'arm'; }, stop: function () { h.pending = null; }, nudge: function () {}, nudging: function () { return false; }};
+      ready(function () { var p = h.pending, r = help(o); for (var k in r) h[k] = r[k]; if (p) h.arm(); });
+      return h;
+    }
   };
 
   function ready(fn) { if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }

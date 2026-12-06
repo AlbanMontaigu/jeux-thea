@@ -47,7 +47,8 @@ Théa, **3 ans**, sur tablette. Elle ne lit pas.
 - **Pas d'échec** : une erreur fait gigoter l'objet ou dire « non » au guide, rien de plus.
 - **Gestes réalistes** : en versant, le récipient d'arrivée est en dessous ; le four s'allume avant d'enfourner ; etc.
 - **Chaque geste a un résultat visible.** Déplacer un objet = le **glisser** à sa place ; une tape seule ne déplace qu'en **mode facile** (bouton pour les parents). Les gestes qui sont des tapes dans la vie (couper, casser l'œuf, appuyer sur un bouton) restent des tapes (Alban, 29/11/2026).
-- Grandes cibles (≈ 12 vmin min.), retour immédiat à chaque tape, aide visuelle si rien ne se passe (≈ 10 s).
+- Grandes cibles (≈ 12 vmin min.), retour immédiat à chaque tape.
+- **L'aide ne vient jamais seule** : elle s'affiche seulement quand on tape le bouton d'aide 👆 ; si rien ne se passe (≈ 10 s), seul le bouton d'aide bouge (Alban, 06/12/2026). Bouton commun : `TheaKit.help` (FRAMEWORK § 9).
 
 ### Pile technique → FRAMEWORK § 2, 5, 6
 - **HTML + CSS + SVG + JS pur**, `<script>` classiques, pas de modules, pas d'outil de construction, pas de React/Vue.

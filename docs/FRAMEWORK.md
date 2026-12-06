@@ -74,7 +74,7 @@ Règles d'Alban, toutes validées. **Non négociables.**
 - **Chaque geste a un résultat visible** : œuf cassé, pâte qui devient lisse, objet qui s'envole vers la liste…
 - **Déplacer un objet = le glisser à sa place** (décision d'Alban du 29/11/2026 : « c'est terminé les clics qui font tout »). Une tape seule ne le déplace pas : elle le fait sauter vers sa cible pour montrer où aller. Les gestes se font vraiment (tourner, frotter…) ; ceux qui sont des tapes dans la vie (couper, casser l'œuf, appuyer sur un bouton) restent des tapes.
 - **Mode facile** (bouton pour les parents, 2 tapes, retenu sur la tablette) : une tape suffit pour déplacer et fait avancer les gestes. Exemple : cuisine, `Mode` dans `game.js`, bouton 🐣 de l'accueil.
-- **Aide sur demande, puis automatique** : indice discret si rien ne se passe (≈ 10 s), plus appuyé ensuite.
+- **L'aide ne vient jamais seule** (Alban, 06/12/2026) : elle s'affiche seulement quand l'enfant tape le bouton d'aide 👆 (une main au doigt tendu, ≥ 12 vmin, dans une zone réservée, jamais sur le jeu), et reste jusqu'à son prochain geste. Si rien ne se passe (≈ 10 s), **seul le bouton d'aide bouge** (il se dandine, bordure orange) : il ne montre rien du jeu. Une erreur peut faire bouger le bouton tout de suite, jamais afficher l'aide. Bouton et attente : `TheaKit.help` (§ 9). Exemple d'origine : la cuisine (`Cue`).
 - **Sortie simple** : une tape sur 🌈 ramène à la liste des jeux (géré par le kit ; Alban, 29/11/2026).
 - **Grandes cibles** : au moins ≈ 12 vmin pour tout ce qui se touche.
 - **Durée de vie** : variantes à chaque partie, niveaux de difficulté, contenu tiré au hasard.
@@ -205,9 +205,9 @@ Contrôle : `tl.pause()`, `tl.play()`, `tl.reverse()`, `tl.progress(1)` (aller �
 ### 6.3 Minuteries (remplace `setTimeout` / `setInterval`)
 
 ```js
-let hint = gsap.delayedCall(10, showHint);   // indice après 10 s d'inactivité
-hint.restart(true);                           // l'enfant a agi : on repart à zéro
-hint.kill();                                  // étape finie
+let wait = gsap.delayedCall(3, nextStep);    // enchaîner après un délai
+wait.restart(true);                           // l'enfant a agi : on repart à zéro
+wait.kill();                                  // étape finie
 gsap.to(btn, { scale: 1.15, repeat: -1, yoyo: true, duration: 0.6, ease: 'sine.inOut' });  // bouton qui « respire »
 ```
 
@@ -332,6 +332,8 @@ confetti({ shapes: [star], scalar: 2, particleCount: 40, spread: 100 });
 ## 9. Le kit commun `thea-kit.js`
 
 Ce qu'il fait : bouton 🌈 retour à la liste (1 tape), **plein écran par défaut** (la 1re tape n'importe où y passe, au lever du doigt ; s'il en sort, la tape suivante l'y remet ; seule une sortie par le bouton plein écran coupe ce retour ; `data-fs-auto="off"` pour s'en passer), bouton plein écran, numéro de build affiché en tout petit en bas de l'écran, et bouton 🔄 discret qui n'apparaît que si le numéro de build du `index.html` du serveur diffère de celui de la page (vérifié toutes les 60 s, au retour sur l'onglet, au retour du focus et quand le navigateur ressort la page de son cache arrière/avant). L'accueil a `data-update="auto"` : pas de 🔄, il se recharge tout seul dès qu'une nouvelle version est en ligne (une seule tentative par numéro, puis 🔄 en secours) ; jamais dans un jeu, ça couperait la partie. Réglages par attributs `data-*` sur la balise script (détail dans l'en-tête du fichier), `TheaKit.dock(el)` pour ranger les boutons dans une barre du jeu, `TheaKit.buildIn(el)` pour ranger le numéro de build dans un coin libre du jeu (quand le bas de l'écran est au jeu).
+
+**Bouton d'aide 👆** (§ 3, « l'aide ne vient jamais seule ») : `const aide = TheaKit.help({ into: el, idle: 10, onAsk: montreAide })` pose le bouton dans `el` (zone réservée du jeu, jamais sur un élément de jeu ; taille `--tk-help-size`, 12 vmin par défaut). Le jeu appelle `aide.arm()` à chaque nouvelle consigne et à chaque geste réussi (le compte d'inactivité repart, le bouton se calme), `aide.stop()` quand il n'y a rien à aider (menu, animation, fête), `aide.nudge()` pour faire bouger le bouton tout de suite (coup refusé). Toute tape dans la page relance le compte ; après `idle` s sans rien, le bouton se dandine (classe `tk-nudge`) ; une tape dessus appelle `onAsk` (le jeu montre son aide la plus claire, jusqu'au prochain geste) et le calme jusqu'au prochain `arm()`. L'attente passe par `gsap.delayedCall` quand GSAP est là : les tests l'accélèrent avec `gsap.globalTimeline.timeScale`. Pour mesurer une mise en page, couper le dandinement (`el.style.animation = 'none'`). Test : `node tools/kit-help-check.js`. La cuisine garde son propre `Cue` (modèle d'origine).
 
 Le numéro de build vit dans `index.html` : `<meta name="thea-build" content="AAAAMMJJ-HHMM-empreinte">`, écrit par `jeux-thea/tools/build.py` (§ 11), **jamais à la main**. Sans lui, ni affichage ni 🔄.
 
