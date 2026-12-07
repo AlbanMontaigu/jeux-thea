@@ -24,8 +24,9 @@
  *   data-update="auto"         nouvelle version = rechargement automatique, sans 🔄 (accueil : rien à
  *                               perdre ; jamais dans un jeu, ça couperait une partie). Une seule tentative
  *                               par numéro de build : si la page rechargée est encore l'ancienne, 🔄 apparaît
- *   data-fs="none"              pas de bouton plein écran (ni plein écran automatique)
- *   data-fs-auto="off"          bouton seul, pas de plein écran automatique à la 1re tape
+ *   data-fs="none"              pas de bouton plein écran
+ *                               (plus de plein écran automatique à la 1re tape : retiré à la demande d'Alban
+ *                               le 07/12/2026 ; seul le bouton ⛶ y fait passer. data-fs-auto est ignoré)
  *   data-fs-pos="top-left"      coin du bouton plein écran ; s'il est dans le même coin que 🌈,
  *                               il se met juste à côté
  *   data-fs-after="#home"       au lieu d'un coin : bouton posé dans la page, juste après cet élément
@@ -54,6 +55,16 @@
  *    aide.nudge() : le bouton bouge tout de suite (ex. un coup refusé : on montre où demander de l'aide)
  *    Toute tape dans la page (hors bouton) calme le bouton et relance le compte, tant qu'une consigne est
  *    armée et que l'aide n'a pas déjà été demandée pour elle. Taille : variable CSS --tk-help-size (12vmin).
+ *
+ * 5. « Montre-moi » bien visible (Alban, 07/12/2026 : l'aide « ne met pas assez en valeur ce qu'il faut
+ *    faire »). Appelé par le onAsk d'un jeu :
+ *      TheaKit.show({ on: [el, …], tap: el })            projecteur + main qui tape sur el
+ *      TheaKit.show({ on: [outil, doudou], from: outil, to: doudou })   main qui glisse de l'un à l'autre
+ *    L'écran s'assombrit sauf des trous ronds autour des cibles `on` (cercle doré qui pulse), et la main 👆
+ *    rejoue le geste en boucle. Une cible = élément, {x,y,w,h} (px, écran) ou fonction qui renvoie l'un
+ *    des deux (suivie à chaque image : ça marche si la cible bouge). `pad` (vmin, défaut 2.5), `min` (taille
+ *    mini du trou, vmin, défaut 12). Rien ne capte les tapes. Disparaît à la première tape de l'enfant
+ *    (hors 👆), à aide.arm()/aide.stop(), ou par TheaKit.hide().
  */
 (function () {
   'use strict';
@@ -98,6 +109,17 @@
     '@keyframes tk-nudge{0%,60%,100%{transform:none}10%{transform:rotate(-14deg) scale(1.15)}20%{transform:rotate(14deg) scale(1.15)}' +
     '30%{transform:rotate(-10deg) scale(1.1)}40%{transform:rotate(8deg)}}' +
     '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}' +
+    /* « montre-moi » : voile sombre troué + anneaux dorés + main */
+    '.tk-spot{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147482990;pointer-events:none;animation:tk-in .35s ease-out}' +
+    '.tk-spot .tk-ring{fill:none;stroke:#ffd23f;stroke-width:1.1vmin;animation:tk-ring 1s ease-in-out infinite alternate}' +
+    '.tk-spot .tk-ring2{fill:none;stroke:#fff;stroke-width:.45vmin;opacity:.9}' +
+    '@keyframes tk-ring{from{stroke-width:.7vmin;opacity:.75}to{stroke-width:1.6vmin;opacity:1}}' +
+    '@keyframes tk-in{from{opacity:0}to{opacity:1}}' +
+    '.tk-hand{position:fixed;left:0;top:0;width:15vmin;height:15vmin;z-index:2147483001;pointer-events:none;' +
+    'filter:drop-shadow(0 .8vmin .6vmin rgba(0,0,0,.45));will-change:transform,opacity}.tk-hand svg{width:100%;height:100%;display:block}' +
+    '.tk-tapfx{position:fixed;z-index:2147483000;pointer-events:none;border-radius:50%;border:.9vmin solid #fff;' +
+    'width:12vmin;height:12vmin;margin:-6vmin 0 0 -6vmin;animation:tk-tapfx .6s ease-out forwards}' +
+    '@keyframes tk-tapfx{from{transform:scale(.3);opacity:1}to{transform:scale(1.6);opacity:0}}' +
     '@keyframes tk-fade{from{opacity:0}to{opacity:.75}}';
 
   /* ---------- rangement (dock) ---------- */
@@ -121,6 +143,87 @@
   var HAND = '<svg viewBox="0 0 100 100"><path d="M40 8 Q48 2 54 8 L56 46 Q62 40 70 44 Q78 42 82 50 Q90 50 90 60 L88 80 Q84 96 64 96 L50 96 ' +
     'Q36 96 30 84 L18 62 Q14 54 22 52 Q28 52 34 60 L36 64 L36 14 Q36 10 40 8Z" fill="#ffe0c2" stroke="#5b3a29" stroke-width="4" stroke-linejoin="round"/>' +
     '<path d="M56 46 L57 62 M70 44 L71 62" stroke="#5b3a29" stroke-width="3" stroke-linecap="round"/></svg>';
+  /* 5. « montre-moi » : projecteur sur les cibles + main qui rejoue le geste */
+  var SVGNS = 'http://www.w3.org/2000/svg', shown = null;
+  function vmin() { return Math.min(innerWidth, innerHeight) / 100; }
+  function rectOf(t) {
+    if (typeof t === 'function') t = t();
+    if (!t) return null;
+    if (t.getBoundingClientRect) {
+      if (!t.isConnected) return null;
+      var r = t.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height };
+    }
+    return { x: t.x, y: t.y, w: t.w || 0, h: t.h || 0 };
+  }
+  function center(t) { var r = rectOf(t); return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }
+  function hideShow() {
+    if (!shown) return;
+    cancelAnimationFrame(shown.raf); shown.svg.remove(); shown.hand.remove(); shown = null;
+  }
+  function show(o) {
+    hideShow(); o = o || {};
+    var on = [].concat(o.on || o.tap || o.from || []).filter(Boolean);
+    if (!on.length) return;
+    var from = o.from || o.tap || on[0], to = o.to || null;
+    var svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('class', 'tk-spot');
+    var id = 'tk-mask-' + Date.now();
+    svg.innerHTML = '<defs><mask id="' + id + '"><rect x="0" y="0" width="100%" height="100%" fill="#fff"/></mask></defs>' +
+      '<rect x="0" y="0" width="100%" height="100%" fill="rgba(20,10,40,.6)" mask="url(#' + id + ')"/>';
+    var mask = svg.querySelector('mask'), holes = on.map(function () {
+      var h = document.createElementNS(SVGNS, 'rect'); h.setAttribute('fill', '#000'); mask.appendChild(h);
+      var r1 = document.createElementNS(SVGNS, 'rect'); r1.setAttribute('class', 'tk-ring'); svg.appendChild(r1);
+      var r2 = document.createElementNS(SVGNS, 'rect'); r2.setAttribute('class', 'tk-ring2'); svg.appendChild(r2);
+      return [h, r1, r2];
+    });
+    var hand = document.createElement('div'); hand.className = 'tk-hand'; hand.innerHTML = HAND;
+    document.body.appendChild(svg); document.body.appendChild(hand);
+    var t0 = performance.now(), lastPress = -1;
+    var s = shown = { svg: svg, hand: hand, raf: 0 };
+    function place(p, sc, op) {   // le bout du doigt (≈ 45 %, 6 % du dessin) sur le point p
+      var w = 15 * vmin();
+      hand.style.opacity = op;
+      hand.style.transform = 'translate(' + (p.x - .45 * w) + 'px,' + (p.y - .06 * w) + 'px) scale(' + sc + ')';
+      hand.style.transformOrigin = '45% 6%';
+    }
+    function tapFx(p) {
+      var f = document.createElement('div'); f.className = 'tk-tapfx'; f.style.left = p.x + 'px'; f.style.top = p.y + 'px';
+      document.body.appendChild(f); setTimeout(function () { f.remove(); }, 700);
+    }
+    function frame(now) {
+      if (shown !== s) return;
+      var pad = (o.pad != null ? o.pad : 2.5) * vmin(), mn = (o.min != null ? o.min : 12) * vmin();
+      on.forEach(function (t, i) {
+        var r = rectOf(t), els = holes[i];
+        if (!r) { els.forEach(function (e) { e.setAttribute('width', 0); }); return; }
+        var w = Math.max(r.w + 2 * pad, mn), h = Math.max(r.h + 2 * pad, mn);
+        var x = r.x + r.w / 2 - w / 2, y = r.y + r.h / 2 - h / 2, rx = Math.min(w, h) / 2;
+        els.forEach(function (e) { e.setAttribute('x', x); e.setAttribute('y', y); e.setAttribute('width', w); e.setAttribute('height', h);
+          e.setAttribute('rx', rx); e.setAttribute('ry', rx); });
+      });
+      var a = center(from), b = to && center(to), k = (now - t0) / 1000;
+      if (a && b) {                                   // glisser : apparaît, appuie, emmène, lâche, s'efface (2,6 s)
+        var c = k % 2.6, cyc = Math.floor(k / 2.6);
+        if (c < .35) place(a, 1, c / .35);
+        else if (c < .6) { place(a, .85, 1); if (lastPress !== cyc) { lastPress = cyc; tapFx(a); } }
+        else if (c < 1.8) { var e = (c - .6) / 1.2; e = e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2;
+          place({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e - Math.sin(e * Math.PI) * 6 * vmin() }, .85, 1); }
+        else if (c < 2.05) place(b, 1, 1);
+        else place(b, 1, Math.max(0, 1 - (c - 2.05) / .35));
+      } else if (a) {                                 // taper : la main descend, appuie (onde blanche), remonte (1,3 s)
+        var c2 = k % 1.3, cy2 = Math.floor(k / 1.3), up = 4 * vmin();
+        if (c2 < .45) place({ x: a.x, y: a.y + up * (1 - c2 / .45) }, 1, Math.min(1, k / .3));
+        else if (c2 < .7) { place(a, .82, 1); if (lastPress !== cy2) { lastPress = cy2; tapFx(a); } }
+        else place({ x: a.x, y: a.y + up * ((c2 - .7) / .6) }, 1, 1);
+      } else hand.style.opacity = 0;
+      s.raf = requestAnimationFrame(frame);
+    }
+    s.raf = requestAnimationFrame(frame);
+  }
+  // la première tape de l'enfant (hors bouton 👆) range le projecteur : il a compris, il agit
+  document.addEventListener('pointerdown', function (e) {
+    if (shown && !(e.target.closest && e.target.closest('.tk-help'))) hideShow();
+  }, true);
+
   /* 4. bouton d'aide : l'aide ne vient jamais seule */
   function help(o) {
     o = o || {};
@@ -142,8 +245,8 @@
     document.addEventListener('pointerdown', function () { if (armed && !asked) count(); else calm(); }, true);
     return {
       button: b,
-      arm: function () { armed = true; asked = false; count(); },
-      stop: function () { armed = false; asked = false; calm(); },
+      arm: function () { hideShow(); armed = true; asked = false; count(); },
+      stop: function () { hideShow(); armed = false; asked = false; calm(); },
       nudge: function () { if (armed && !asked) { calm(); fire(); } },   // tout de suite (ex. coup refusé qui bloquerait)
       nudging: function () { return b.classList.contains('tk-nudge'); }
     };
@@ -151,6 +254,9 @@
   window.TheaKit = {
     dock: function (el) { dockEl = el || null; btns.forEach(put); },
     buildIn: function (el) { tagHost = el || null; putTag(); },
+    show: function (o) { ready(function () { show(o); }); },
+    hide: hideShow,
+    showing: function () { return !!shown; },
     // appelé depuis le script du jeu (fin de page) : le bouton existe tout de suite ; sinon il arrive au chargement
     help: function (o) {
       var h = {button: null, arm: function () { h.pending = 'arm'; }, stop: function () { h.pending = null; }, nudge: function () {}, nudging: function () { return false; }};
@@ -199,24 +305,16 @@
           if (p && p.catch) p.catch(function () {});
         } catch (err) { /* refusé : tant pis */ }
       };
-      var autoFs = ds.fsAuto !== 'off';
       fs.addEventListener('click', function (e) {
         e.stopPropagation();
         if (isFs()) {
-          autoFs = false;   // sortie voulue par un parent : on ne l'y remet plus tout seul
           try {
             var p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
             if (p && p.catch) p.catch(function () {});
           } catch (err) { /* tant pis */ }
-        } else { autoFs = ds.fsAuto !== 'off'; enterFs(); }
+        } else enterFs();
       });
-      // Plein écran par défaut : 1re tape n'importe où (sauf sur le bouton lui-même, qui gère seul).
-      var autoTap = function (e) {
-        if (!autoFs || isFs() || (e.target.closest && e.target.closest('.tk-btn'))) return;
-        enterFs();
-      };
-      document.addEventListener('pointerup', autoTap, true);
-      document.addEventListener('touchend', autoTap, true);
+      // Pas de plein écran automatique (Alban, 07/12/2026) : seul ce bouton y fait passer.
       document.addEventListener('fullscreenchange', paint);
       document.addEventListener('webkitfullscreenchange', paint);
       track(fs, function () { if (after) after.parentNode.insertBefore(fs, after.nextSibling); else document.body.appendChild(fs); });
