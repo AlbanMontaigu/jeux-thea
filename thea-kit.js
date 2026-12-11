@@ -111,12 +111,16 @@
     '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}' +
     /* « montre-moi » : voile sombre troué + anneaux dorés + main */
     '.tk-spot{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147482990;pointer-events:none;animation:tk-in .35s ease-out}' +
-    '.tk-spot .tk-ring{fill:none;stroke:#ffd23f;stroke-width:1.1vmin;animation:tk-ring 1s ease-in-out infinite alternate}' +
-    '.tk-spot .tk-ring2{fill:none;stroke:#fff;stroke-width:.45vmin;opacity:.9}' +
-    '@keyframes tk-ring{from{stroke-width:.7vmin;opacity:.75}to{stroke-width:1.6vmin;opacity:1}}' +
+    /* perf. tablette : le voile et l'anneau fin sont peints une fois (redessinés seulement si une cible bouge) ; la pulsation
+       est un anneau épais à part dont seule l'opacité s'anime (sur le GPU, sans repeindre l'écran) */
+    '.tk-spot .tk-ring{fill:none;stroke:#ffd23f;stroke-width:.7vmin;opacity:.75}' +
+    '.tk-glow,.tk-ring2{position:fixed;left:0;top:0;box-sizing:border-box;border-radius:50%;pointer-events:none;z-index:2147482991}' +
+    '.tk-glow{border:1.6vmin solid #ffd23f;opacity:0;will-change:opacity;animation:tk-ring 1s ease-in-out infinite alternate}' +
+    '.tk-ring2{border:.45vmin solid rgba(255,255,255,.9);z-index:2147482992}' +
+    '@keyframes tk-ring{from{opacity:0}to{opacity:1}}' +
     '@keyframes tk-in{from{opacity:0}to{opacity:1}}' +
     '.tk-hand{position:fixed;left:0;top:0;width:15vmin;height:15vmin;z-index:2147483001;pointer-events:none;' +
-    'filter:drop-shadow(0 .8vmin .6vmin rgba(0,0,0,.45));will-change:transform,opacity}.tk-hand svg{width:100%;height:100%;display:block}' +
+    'will-change:transform,opacity}.tk-hand svg{width:100%;height:100%;display:block;overflow:visible}' +
     '.tk-tapfx{position:fixed;z-index:2147483000;pointer-events:none;border-radius:50%;border:.9vmin solid #fff;' +
     'width:12vmin;height:12vmin;margin:-6vmin 0 0 -6vmin;animation:tk-tapfx .6s ease-out forwards}' +
     '@keyframes tk-tapfx{from{transform:scale(.3);opacity:1}to{transform:scale(1.6);opacity:0}}' +
@@ -143,6 +147,11 @@
   var HAND = '<svg viewBox="0 0 100 100"><path d="M40 8 Q48 2 54 8 L56 46 Q62 40 70 44 Q78 42 82 50 Q90 50 90 60 L88 80 Q84 96 64 96 L50 96 ' +
     'Q36 96 30 84 L18 62 Q14 54 22 52 Q28 52 34 60 L36 64 L36 14 Q36 10 40 8Z" fill="#ffe0c2" stroke="#5b3a29" stroke-width="4" stroke-linejoin="round"/>' +
     '<path d="M56 46 L57 62 M70 44 L71 62" stroke="#5b3a29" stroke-width="3" stroke-linecap="round"/></svg>';
+  // main de « montre-moi » : son ombre est dessinée dans le SVG (peinte une fois avec la main), pas un filter CSS
+  // drop-shadow que le GPU recalculerait à chaque image pendant que la main bouge
+  var HAND_SHADOW = HAND.replace('<svg viewBox="0 0 100 100">', '<svg viewBox="0 0 100 100"><defs><filter id="tk-hand-sh" x="-30%" y="-30%" width="160%" height="160%">' +
+    '<feGaussianBlur stdDeviation="2"/></filter></defs><path filter="url(#tk-hand-sh)" transform="translate(0 5.3)" fill="rgba(0,0,0,.45)" d="' +
+    HAND.match(/d="([^"]+)"/)[1] + '"/>');
   /* 5. « montre-moi » : projecteur sur les cibles + main qui rejoue le geste */
   var SVGNS = 'http://www.w3.org/2000/svg', shown = null;
   function vmin() { return Math.min(innerWidth, innerHeight) / 100; }
@@ -158,7 +167,7 @@
   function center(t) { var r = rectOf(t); return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }
   function hideShow() {
     if (!shown) return;
-    cancelAnimationFrame(shown.raf); shown.svg.remove(); shown.hand.remove(); shown = null;
+    cancelAnimationFrame(shown.raf); shown.svg.remove(); shown.hand.remove(); shown.extra.forEach(function (e) { e.remove(); }); shown = null;
   }
   function show(o) {
     hideShow(); o = o || {};
@@ -172,18 +181,25 @@
     var mask = svg.querySelector('mask'), holes = on.map(function () {
       var h = document.createElementNS(SVGNS, 'rect'); h.setAttribute('fill', '#000'); mask.appendChild(h);
       var r1 = document.createElementNS(SVGNS, 'rect'); r1.setAttribute('class', 'tk-ring'); svg.appendChild(r1);
-      var r2 = document.createElementNS(SVGNS, 'rect'); r2.setAttribute('class', 'tk-ring2'); svg.appendChild(r2);
-      return [h, r1, r2];
+      var g = document.createElement('div'); g.className = 'tk-glow';
+      var r2 = document.createElement('div'); r2.className = 'tk-ring2';
+      return [h, r1, g, r2];
     });
-    var hand = document.createElement('div'); hand.className = 'tk-hand'; hand.innerHTML = HAND;
-    document.body.appendChild(svg); document.body.appendChild(hand);
-    var t0 = performance.now(), lastPress = -1;
-    var s = shown = { svg: svg, hand: hand, raf: 0 };
+    var hand = document.createElement('div'); hand.className = 'tk-hand'; hand.innerHTML = HAND_SHADOW; hand.style.transformOrigin = '45% 6%';
+    document.body.appendChild(svg);
+    holes.forEach(function (e) { document.body.appendChild(e[2]); document.body.appendChild(e[3]); });
+    document.body.appendChild(hand);
+    var t0 = performance.now(), lastPress = -1, lastKey = '';
+    var s = shown = { svg: svg, hand: hand, raf: 0, extra: [].concat.apply([], holes.map(function (e) { return [e[2], e[3]]; })) };
+    function ring(el, x, y, w, h, rx, sw) {         // anneau HTML centré sur le bord du trou (comme un trait SVG)
+      if (!w) { el.style.display = 'none'; return; }
+      el.style.display = ''; el.style.width = (w + sw) + 'px'; el.style.height = (h + sw) + 'px'; el.style.borderRadius = (rx + sw / 2) + 'px';
+      el.style.transform = 'translate(' + (x - sw / 2) + 'px,' + (y - sw / 2) + 'px)';
+    }
     function place(p, sc, op) {   // le bout du doigt (≈ 45 %, 6 % du dessin) sur le point p
       var w = 15 * vmin();
       hand.style.opacity = op;
       hand.style.transform = 'translate(' + (p.x - .45 * w) + 'px,' + (p.y - .06 * w) + 'px) scale(' + sc + ')';
-      hand.style.transformOrigin = '45% 6%';
     }
     function tapFx(p) {
       var f = document.createElement('div'); f.className = 'tk-tapfx'; f.style.left = p.x + 'px'; f.style.top = p.y + 'px';
@@ -191,15 +207,22 @@
     }
     function frame(now) {
       if (shown !== s) return;
-      var pad = (o.pad != null ? o.pad : 2.5) * vmin(), mn = (o.min != null ? o.min : 12) * vmin();
-      on.forEach(function (t, i) {
-        var r = rectOf(t), els = holes[i];
-        if (!r) { els.forEach(function (e) { e.setAttribute('width', 0); }); return; }
+      var vm = vmin(), pad = (o.pad != null ? o.pad : 2.5) * vm, mn = (o.min != null ? o.min : 12) * vm;
+      // trous : recalculés à chaque image (une cible peut bouger), mais le DOM n'est touché que s'ils ont changé
+      var boxes = on.map(function (t) {
+        var r = rectOf(t); if (!r) return null;
         var w = Math.max(r.w + 2 * pad, mn), h = Math.max(r.h + 2 * pad, mn);
-        var x = r.x + r.w / 2 - w / 2, y = r.y + r.h / 2 - h / 2, rx = Math.min(w, h) / 2;
-        els.forEach(function (e) { e.setAttribute('x', x); e.setAttribute('y', y); e.setAttribute('width', w); e.setAttribute('height', h);
-          e.setAttribute('rx', rx); e.setAttribute('ry', rx); });
-      });
+        return [Math.round(r.x + r.w / 2 - w / 2), Math.round(r.y + r.h / 2 - h / 2), Math.round(w), Math.round(h)];
+      }), key = JSON.stringify(boxes) + vm;
+      if (key !== lastKey) {
+        lastKey = key;
+        boxes.forEach(function (b, i) {
+          var els = holes[i], x = b ? b[0] : 0, y = b ? b[1] : 0, w = b ? b[2] : 0, h = b ? b[3] : 0, rx = Math.min(w, h) / 2;
+          [els[0], els[1]].forEach(function (e) { e.setAttribute('x', x); e.setAttribute('y', y); e.setAttribute('width', w); e.setAttribute('height', h);
+            e.setAttribute('rx', rx); e.setAttribute('ry', rx); });
+          ring(els[2], x, y, w, h, rx, 1.6 * vm); ring(els[3], x, y, w, h, rx, .45 * vm);
+        });
+      }
       var a = center(from), b = to && center(to), k = (now - t0) / 1000;
       if (a && b) {                                   // glisser : apparaît, appuie, emmène, lâche, s'efface (2,6 s)
         var c = k % 2.6, cyc = Math.floor(k / 2.6);
@@ -381,7 +404,7 @@
       track(b, function () { document.body.appendChild(b); });
     }
     check();
-    setInterval(check, PERIOD);
+    setInterval(function () { if (!document.hidden) check(); }, PERIOD);   // onglet caché : rien (visibilitychange revérifie au retour)
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
     // page restaurée depuis le cache arrière/avant (bfcache) : pas de rechargement, donc on revérifie
     window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });

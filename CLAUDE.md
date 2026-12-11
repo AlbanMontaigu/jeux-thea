@@ -8,6 +8,7 @@ Page d'accueil https://thea.montaigu.org (liste des jeux de Théa) **et** source
 - `docs/CLAUDE-commun.md` : le bloc de consignes injecté dans tous les `CLAUDE.md`.
 - `thea-kit.js` : le kit commun (🌈 retour, plein écran, numéro de build en bas, 🔄 quand le serveur a un autre build), copié dans chaque jeu.
 - `tools/build.py` : écrit le numéro de build d'un jeu (`<meta name="thea-build">`, et `VERSION` de `sw.js`) ; `--check` pour contrôler.
+- `tools/perf-check.js` : mesure de fluidité d'un jeu sur le profil de la tablette (Redmi Pad 2), captures avant/après (FRAMEWORK § 17). Lancé depuis un jeu, jamais copié dedans.
 - `tools/sync.py` : propage les deux premiers, contrôle le kit (`--kit` pour le recopier). **À lancer après toute modification de l'un d'eux**, puis committer et pousser chaque dépôt touché.
 
 ## Fichiers de l'accueil
@@ -62,6 +63,7 @@ Théa, **3 ans**, sur tablette. Elle ne lit pas.
 ### Tests et mise en ligne → FRAMEWORK § 10, 11
 - **Aucune mise en ligne sans tests verts** (dernière ligne `VERDICT: OK`) : les tests *ciblés* sur ce qui a changé suffisent pour une petite modif (règle 6). `playwright-core` est installé dans `~/thea-jeux/node_modules` (Chrome : `/Applications/Google Chrome.app`).
 - Les nouveaux dessins restent à valider par Alban sur la tablette.
+- **Fluide sur la tablette** (Redmi Pad 2, GPU Mali faible) : seuls `transform`/`opacity` s'animent en continu, décoration sans fin = animation du navigateur (pas une boucle GSAP), jamais de `filter`/`box-shadow` flou animé ; on enlève le coût, pas la beauté. Mesure : `node ../jeux-thea/tools/perf-check.js . 2>&1 | tail -30` (scénario `tools/perf-scenario.js`, captures avant/après `--shots`/`--diff`) → FRAMEWORK § 17.
 - **Numéro de build** : après toute modification, avant le commit, `python3 ../jeux-thea/tools/build.py` (jamais de numéro ni de `VERSION` à la main) → FRAMEWORK § 11.
 - Commits en français, messages courts et parlants. Dépôts publics : jamais de secret, jamais `deploy.py` (local, gitignoré).
 

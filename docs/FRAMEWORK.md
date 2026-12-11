@@ -23,6 +23,7 @@ Décidé le 28/11/2026 avec Alban. **Lire ce fichier par section, pas en entier*
 14. [Ce qu'on n'utilise pas, et pourquoi](#14-ce-quon-nutilise-pas-et-pourquoi)
 15. [Créer un nouveau jeu : check-list](#15-créer-un-nouveau-jeu--check-list)
 16. [Workspace de développement](#16-workspace-de-développement)
+17. [Performance sur tablette](#17-performance-sur-tablette)
 
 ---
 
@@ -337,6 +338,8 @@ Ce qu'il fait : bouton 🌈 retour à la liste (1 tape), bouton plein écran ⛶
 
 **Montre-moi bien visible** (Alban, 07/12/2026 : l'aide « ne met pas assez en valeur ce qu'il faut faire ») : le `onAsk` d'un jeu appelle `TheaKit.show({ on: [cibles], tap: cible })` ou `TheaKit.show({ on: [outil, destination], from: outil, to: destination })`. L'écran s'assombrit sauf des trous ronds autour des cibles (cercle doré qui pulse) et une grande main 👆 rejoue le geste en boucle (taper, ou glisser de l'outil à la destination). Cible = élément, `{x,y,w,h}` en px écran, ou fonction (suivie à chaque image). Rien ne capte les tapes ; tout disparaît à la première tape de l'enfant, à `aide.arm()`/`aide.stop()` ou par `TheaKit.hide()`. Une lueur ou un léger rebond seuls ne suffisent pas : toute aide passe par `TheaKit.show`. Test : `tools/kit-show-check.js`.
 
+**Coût du kit sur tablette** (11/12/2026, § 17) : le voile de `TheaKit.show` et son anneau fin ne sont redessinés que si une cible bouge ; la pulsation dorée est un anneau HTML à part dont seule l'opacité s'anime ; l'ombre de la main est dessinée dans son SVG (pas de `filter` CSS sur un calque qui bouge) ; `tk-nudge` n'anime que `transform` ; le contrôle de mise à jour ne tourne pas onglet caché. Ne pas réintroduire d'animation de `stroke-width`, de `box-shadow` ou de `filter` dans le kit.
+
 Le numéro de build vit dans `index.html` : `<meta name="thea-build" content="AAAAMMJJ-HHMM-empreinte">`, écrit par `jeux-thea/tools/build.py` (§ 11), **jamais à la main**. Sans lui, ni affichage ni 🔄.
 
 **Source unique : `thea-kit.js` à la racine du dépôt `jeux-thea`.** Chaque jeu en contient une **copie**, nécessaire parce que les jeux tournent hors ligne et derrière Cloudflare Access (un script chargé depuis un autre sous-domaine n'est pas fiable dans ces conditions).
@@ -480,3 +483,48 @@ Sur le Mac mini, `~/thea-jeux/` : un dossier par dépôt, isolé de tout le rest
 - **Sessions Claude Code / Happy** : démarrer dans le dossier du jeu (`~/thea-jeux/jeu-thea-cuisine`) pour ne charger que son `CLAUDE.md`. Démarrer à la racine seulement pour un travail transverse.
 - Tests : Chrome est dans `/Applications/Google Chrome.app` ; `playwright-core` dans `~/thea-jeux/node_modules` (`npm install` à la racine s'il manque).
 - Cloner sur une autre machine : cloner les dépôts côte à côte dans un même dossier, `npm i playwright-core` à côté, puis `python3 jeux-thea/tools/sync.py --check`. Les scripts `deploy.py` (accueil, cherche) ne sont pas dans les dépôts publics : la mise en ligne de ces deux-là se fait depuis le Mac mini.
+
+## 17. Performance sur tablette
+
+Tablette de Théa (11/12/2026) : **Xiaomi Redmi Pad 2** — 4 Go de RAM, Helio G100-Ultra, GPU **Mali-G57 MC2** (entrée de gamme), écran 2560×1600 à **90 Hz**, Chrome Android ; viewport CSS ≈ 1280×800 (paysage), DPR 2. Le processeur suffit à nos jeux ; **c'est le GPU qui saccade** : chaque pixel repeint ou chaque flou recalculé à chaque image se paie sur 4 millions de pixels.
+
+Règle d'or (Alban) : **on enlève le coût, pas la beauté.** Les graphismes validés restent identiques à la capture près (mesuré, voir plus bas).
+
+### Budget
+- Au repos (rien ne se passe, seules les décorations bougent) : **0 tuile repeinte**, GPU/Viz ≈ 15 ms/s dans l'outil.
+- En jeu : ≤ 300 tuiles/s, img/s médianes ≥ 55 et < 5 % d'images > 33 ms avec le CPU ×6.
+- Budget réel par image sur la tablette : 11 ms (90 Hz).
+
+### Ce qui coûte sur un Mali (et la recette)
+| Coûteux | Pourquoi | Recette |
+|---|---|---|
+| Boucle GSAP sans fin (`repeat: -1`) sur un élément qui contient des ombres, dégradés, masques, images à `drop-shadow` | GSAP écrit `transform` à chaque image depuis le JS : Chrome repeint et re-rastérise l'élément et tout son contenu (bulles : 500–800 tuiles/s au repos) | Décoration sans fin = **animation du navigateur sur `translate`/`scale`/`opacity`** (`el.animate({ translate: [...] }, { iterations: Infinity, direction: 'alternate', easing: 'cubic-bezier(.37,0,.63,1)' })` = sine.inOut, ou `@keyframes` CSS) : jouée sur le GPU, contenu rastérisé une fois. `translate` est indépendant du `transform` de GSAP : on garde GSAP pour les gestes, chutes, écrasements. GSAP reste la règle pour ce qui réagit à l'enfant (§ 6). |
+| Particules créées à la volée (traînée, gouttes, étincelles) animées par GSAP | chaque particule est repeinte à chaque image | `#fly > * { will-change: transform, opacity }` : un petit calque chacune, rastérisé une fois (vérifié : pas de flou une fois l'animation finie). Seulement sur des éléments éphémères : `will-change` partout = mémoire (4 Go). |
+| `filter: blur/drop-shadow` ou `box-shadow` flou **animé** (ou sur un calque qui bouge) | flou recalculé à chaque image | ombre dessinée dans le SVG ou l'image (webp), ou pseudo-élément statique ; animer seulement l'`opacity` d'une couche à part (ex. anneau `tk-glow` du kit) |
+| Animation de `stroke-width`, `box-shadow`, `width/height`, `left/top`, couleurs | repeint (et souvent mise en page) à chaque image | `transform`/`opacity` d'une couche à part, ou deux états superposés dont on fond l'opacité |
+| SVG plein écran retouché à chaque image (`setAttribute` dans un rAF) | tout l'écran repeint | ne toucher au DOM que si la valeur change (comparer avant d'écrire) |
+| `getBoundingClientRect` dans une boucle d'animation après une écriture | mise en page forcée | lire d'abord, écrire ensuite ; une lecture par image au plus |
+| `feGaussianBlur` / `mask-image` sur un grand décor | flou ou passe hors écran à chaque image **si le contenu bouge dedans** | décor figé : il n'est rastérisé qu'une fois, ça va ; s'il bouge, le rastériser en webp. Un `mask-image` sur la zone de jeu coûte une passe hors écran par image (bulles : fondu du haut du tas, gardé, à surveiller) |
+| Images bien plus grandes qu'affichées | décodage et mémoire GPU | ≤ 1,5 × taille affichée × DPR 2 (sauf zoom voulu) ; l'outil les liste |
+| canvas plein écran (confetti, dessin) | taille × DPR² | plafonner le DPR du canvas à 2 |
+| Boucles sur des éléments cachés (`display: none`, autre écran) | JS pour rien | animations du navigateur : rien à faire (arrêtées d'office) ; GSAP : `own()`/`clearScope` ou `pause()` hors écran |
+
+### Mesurer : `tools/perf-check.js`
+Dans le dépôt `jeux-thea` (pas copié dans les jeux) ; lancé depuis un jeu :
+```sh
+node ../jeux-thea/tools/perf-check.js . --json /tmp/thea-perf/<jeu>/avant.json 2>&1 | tail -30     # avant
+node ../jeux-thea/tools/perf-check.js . --compare /tmp/thea-perf/<jeu>/avant.json 2>&1 | tail -30 # après, avant → après
+node ../jeux-thea/tools/perf-check.js . --orient paysage --phases repos --why                      # où ça peint ?
+node ../jeux-thea/tools/perf-check.js . --orient paysage --phases jeu --css '#fly>*{will-change:transform}'   # essai sans toucher au code
+node ../jeux-thea/tools/perf-check.js . --shots /tmp/thea-perf/<jeu>/shots-apres                  # captures déterministes
+node ../jeux-thea/tools/perf-check.js --diff /tmp/thea-perf/<jeu>/shots-avant /tmp/thea-perf/<jeu>/shots-apres
+```
+- Profil `redmi-pad-2` : 1280×800 et 800×1280, DPR 2, tactile, **CPU ×6** (`Emulation.setCPUThrottlingRate`). Math.random à graine : même tirage à chaque mesure.
+- **Scénario** : `tools/perf-scenario.js` du jeu (modèle : `jeu-thea-bulles/tools/perf-scenario.js`) = `hash` + `phases` (`{ name, ms, rest, run(page, h) }`, `rest: true` = au repos, seuils plus durs). Aides `h` : `wait`, `tap(x, y)`, `tapEl(sélecteur | () => élément évalué dans la page)`, `drag`, `eval`. Sans scénario : 5 s de repos sur la page d'accueil du jeu. Viser : accueil, départ d'une partie, repos en jeu, une dizaine de gestes, aide 👆.
+- **Lire** : `img/s`, `p5`, `%>16`, `%>33` (fil principal) ; `tuiles` = tuiles rastérisées/s (**surface repeinte**, l'indicateur n° 1 pour le GPU de la tablette) ; `gpu` = GPU + Viz ms/s (SwiftShader : relatif, comparer avant/après) ; `layer` = Layerize ms/s ; `calq` = calques mis à jour ; `surf` = passes hors écran par image. Le GPU ne se bride pas en headless : **les img/s restent souvent à 60 alors que la tablette saccade** ; ce sont tuiles/s et GPU qui parlent.
+- Seuils (`SEUILS` en tête du script, par phase) : OK si img/s ≥ 55, < 5 % > 33 ms, tuiles/s ≤ 30 au repos et ≤ 300 en jeu, GPU ≤ 250 ms/s ; FAIL si img/s < 45, ≥ 15 % > 33 ms, tuiles/s > 300 au repos ou > 1 500 en jeu, GPU > 500 ms/s ; WARN entre les deux (et longues tâches > 150 ms/s). Dernière ligne `VERDICT: OK|WARN|FAIL`.
+- **Captures** (`--shots`) : horloge figée (`page.clock`), Math.random à graine, boucles infinies (CSS, Web Animations, GSAP `repeat: -1`) remises à t = 0 : deux versions se comparent pixel à pixel. `--diff` : % de pixels qui changent (> 10 %) et image des différences en rouge ; OK ≤ 3 %. Garder les captures dans `/tmp/thea-perf/<jeu>/`.
+- Méthode : mesurer avant, `--why` et essais `--css`/`--eval` pour trouver la cause **avant** de toucher au code, corriger une cause à la fois, re-mesurer, captures avant/après, puis tests ciblés du jeu.
+
+### Résultat de référence : bulles (11/12/2026)
+Flottement des bulles passé de GSAP à `translate` animé par le navigateur, particules en `will-change`, kit allégé : au repos 481–779 → **0** tuile/s et GPU 228–269 → 15 ms/s ; en jeu 1 777–1 923 → 222–238 tuiles/s et GPU 533–908 → 75–132 ms/s ; aide 1 154–1 273 → 231–237 tuiles/s ; captures identiques à 0,4 % près.
