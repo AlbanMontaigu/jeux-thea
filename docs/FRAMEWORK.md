@@ -1,6 +1,6 @@
 # Framework des jeux de Théa
 
-Référence unique pour développer, faire évoluer et tester les jeux de Théa (thea / cherche / cuisine `.montaigu.org`).
+Référence unique pour développer, faire évoluer et tester les jeux de Théa (accueil https://thea.montaigu.org, chaque jeu sous `/<jeu>/`).
 Décidé le 28/11/2026 avec Alban. **Lire ce fichier par section, pas en entier** : le sommaire suffit pour savoir où aller.
 
 > Source unique : dépôt `jeux-thea`, `docs/FRAMEWORK.md`. Les copies dans les jeux sont écrites par `jeux-thea/tools/sync.py` : **ne jamais modifier une copie**, modifier la source puis synchroniser.
@@ -107,7 +107,7 @@ mon-jeu/
 ├── content.js         ← DONNÉES : recettes, tableaux, niveaux (pas de logique)
 ├── art.js             ← DESSINS : fonctions qui renvoient du SVG (pas de logique)
 ├── sounds/            ← bruitages (optionnel)
-├── sw.js + manifest   ← mode appli et hors ligne (manifeste : "display": "standalone", jamais fullscreen ni display_override)
+├── sw.js              ← hors ligne ; caches nommés « <jeu>-<build> », n'efface que les siens (origine partagée) ; PAS de manifeste : seul l'accueil en a un (une seule appli, 14/12/2026)
 └── tools/             ← tests automatiques (§ 10)
 ```
 
@@ -378,12 +378,11 @@ Tous les sites sont derrière Cloudflare Access `*.montaigu.org`, hébergés sur
 
 | Site | Dépôt | Mise en ligne |
 |---|---|---|
-| thea.montaigu.org (accueil) | `AlbanMontaigu/jeux-thea` | `python3 deploy.py` (script local, hors dépôt) |
-| cherche.montaigu.org | `AlbanMontaigu/jeu-thea-cherche` | `python3 deploy.py` (script local, hors dépôt) |
-| cuisine.montaigu.org | `AlbanMontaigu/jeu-thea-cuisine` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py cuisine` |
-| habille.montaigu.org | `AlbanMontaigu/jeu-thea-habille` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py habille` (app Coolify créée par Clawd le 29/11/2026, comme la cuisine) |
-| veto.montaigu.org | `AlbanMontaigu/jeu-thea-veto` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py veto` |
-| dessine.montaigu.org | `AlbanMontaigu/jeu-thea-dessine` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py dessine` (app Coolify clonée de `veto` le 29/11/2026) |
+| thea.montaigu.org/ (accueil) | `AlbanMontaigu/jeux-thea` | `python3 deploy.py` (script local, hors dépôt) |
+| thea.montaigu.org/cherche/ | `AlbanMontaigu/jeu-thea-cherche` | `python3 deploy.py` (script local, hors dépôt) |
+| thea.montaigu.org/<jeu>/ : cuisine, habille, veto, dessine, potager, chat, bulles | `AlbanMontaigu/jeu-thea-<jeu>` | `git push` puis `python3 ~/.openclaw/scripts/coolify-deploy.py <jeu>` |
+
+- **Une seule appli** (14/12/2026) : chaque jeu est une app Coolify dont le domaine est `https://thea.montaigu.org/<jeu>` ; Coolify en fait une route Traefik `Host(thea.montaigu.org) && PathPrefix(/<jeu>)` avec retrait du préfixe, plus prioritaire que l'accueil (`/`). Conséquences pour un jeu : chemins **relatifs** partout (jamais `/fichier`), pas de `<link rel="manifest">` (le seul manifeste est celui de l'accueil, `id`/`scope` `/`, icônes PNG 192/512), `sw.js` enregistré en relatif (portée `/<jeu>/`) qui ne supprime que ses caches `<jeu>-…`, clés `localStorage` préfixées par le jeu (origine partagée), et en tête d'`index.html` le petit script qui ajoute le `/` final (`/cuisine` → `/cuisine/`). Contrôle en ligne : `node ../jeux-thea/tools/live-check.js [--only <jeu>]`.
 
 - **Où et comment** : depuis le Mac mini uniquement. `coolify-deploy.py` passe par SSH root sur la Dedibox (`php artisan tinker`, l'équivalent du bouton « Deploy ») car l'API HTTP de Coolify répond 403 : ne pas l'essayer. Il déploie le dernier commit **poussé** et attend la fin (`--no-wait` pour rendre la main, `--force` pour reconstruire le même commit, `--list` pour les noms, uuid et statuts).
 - **Vérifier le commit en ligne** (mode GitHub) : `python3 ~/.openclaw/scripts/dedibox.py exec "docker ps --format '{{.Image}} {{.Status}}' | grep <uuid>"` → `<uuid>:<sha>` doit égaler `git rev-parse HEAD`. Mode `deploy.py` (image `latest`) : `docker exec` + `grep` d'un fichier dans `/usr/share/nginx/html`.
@@ -393,7 +392,7 @@ Tous les sites sont derrière Cloudflare Access `*.montaigu.org`, hébergés sur
 - Sans numéro à jour, la tablette ne voit pas le 🔄 : le kit compare le numéro de la page ouverte à celui du serveur.
 - Vérifier une mise en ligne : un `curl` public tombe sur la page Access (302) ; regarder les fichiers dans le conteneur.
 - Ajouter un jeu à l'accueil : une entrée dans le tableau `GAMES` de `index.html` du dépôt `jeux-thea`.
-- Infra d'un nouveau sous-domaine (app Coolify, ingress cloudflared, CNAME) : voir le README de `jeux-thea`.
+- Infra d'un nouveau jeu : une app Coolify (projet `thea`) de domaine `https://thea.montaigu.org/<jeu>`, rien d'autre (plus d'ingress cloudflared ni de CNAME depuis le 14/12/2026) ; voir le README de `jeux-thea`.
 
 ## 12. Économie de tokens : règles pour Claude
 
@@ -459,7 +458,7 @@ Pièges rencontrés (à éviter d'emblée) :
 4. `CLAUDE.md` du jeu : copier celui d'un jeu existant et adapter la partie au-dessus des marqueurs `COMMUN` (court : fichiers, tests, mise en ligne, état de la migration). Puis `python3 ../jeux-thea/tools/sync.py` : il remplit le bloc commun et copie `docs/FRAMEWORK.md`.
 5. Contenu en données (`content.js`), dessins en fonctions SVG (`art.js`).
 6. Tests : chevauchements + partie complète (§ 10).
-7. Mise en ligne (§ 11) + entrée dans `GAMES` de l'accueil + icône.
+7. Mise en ligne (§ 11) : app Coolify de domaine `https://thea.montaigu.org/<nom>` (Clawd), entrée `/<nom>/` dans `GAMES` de l'accueil + icône, `live-check.js --only <nom>` vert. Pas de manifeste dans le jeu.
 8. Note vault `2. Areas/Famille/Thea/Jeux de Théa.md` mise à jour.
 
 ## 16. Workspace de développement
