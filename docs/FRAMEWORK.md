@@ -107,7 +107,7 @@ mon-jeu/
 ├── content.js         ← DONNÉES : recettes, tableaux, niveaux (pas de logique)
 ├── art.js             ← DESSINS : fonctions qui renvoient du SVG (pas de logique)
 ├── sounds/            ← bruitages (optionnel)
-├── sw.js + manifest   ← mode appli et hors ligne
+├── sw.js + manifest   ← mode appli et hors ligne (manifeste : "display": "standalone", jamais fullscreen ni display_override)
 └── tools/             ← tests automatiques (§ 10)
 ```
 

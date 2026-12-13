@@ -2,7 +2,7 @@
   "name": "Les jeux de Théa",
   "short_name": "Théa",
   "start_url": "/",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "any",
   "background_color": "#c9ecff",
   "theme_color": "#ff9ec4",
