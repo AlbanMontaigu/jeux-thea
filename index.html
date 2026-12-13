@@ -2,13 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="thea-build" content="20261213-2257-c4ed9b">
+<meta name="thea-build" content="20261214-0020-547cf7">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#ff9ec4">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Les jeux de Théa</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 html,body{min-height:100%;font-family:system-ui,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;touch-action:manipulation}
@@ -68,60 +69,60 @@ h1 span{animation-name:bobh}
 /* La liste des jeux. Ajouter un jeu = ajouter une entrée ici.
    shortcuts : raccourcis vers un endroit précis du jeu (ex. un tableau du cherche-et-trouve). */
 const GAMES = [
-  {name:'Cherche et trouve', icon:'🔎', url:'https://cherche.montaigu.org/',
+  {name:'Cherche et trouve', icon:'🔎', url:'/cherche/',
    shortcuts:[
-     {icon:'🐄', url:'https://cherche.montaigu.org/#s=0', lvl:1},
-     {icon:'🐠', url:'https://cherche.montaigu.org/#s=2', lvl:1},
-     {icon:'⛱️', url:'https://cherche.montaigu.org/#s=3', lvl:1},
-     {icon:'🦁', url:'https://cherche.montaigu.org/#s=7', lvl:1},
-     {icon:'🍎', url:'https://cherche.montaigu.org/#s=8', lvl:2},
-     {icon:'🐧', url:'https://cherche.montaigu.org/#s=12', lvl:2},
-     {icon:'🐒', url:'https://cherche.montaigu.org/#s=13', lvl:2},
-     {icon:'🧸', url:'https://cherche.montaigu.org/#s=16', lvl:3},
-     {icon:'🚀', url:'https://cherche.montaigu.org/#s=17', lvl:3},
-     {icon:'🏰', url:'https://cherche.montaigu.org/#s=22', lvl:3},
+     {icon:'🐄', url:'/cherche/#s=0', lvl:1},
+     {icon:'🐠', url:'/cherche/#s=2', lvl:1},
+     {icon:'⛱️', url:'/cherche/#s=3', lvl:1},
+     {icon:'🦁', url:'/cherche/#s=7', lvl:1},
+     {icon:'🍎', url:'/cherche/#s=8', lvl:2},
+     {icon:'🐧', url:'/cherche/#s=12', lvl:2},
+     {icon:'🐒', url:'/cherche/#s=13', lvl:2},
+     {icon:'🧸', url:'/cherche/#s=16', lvl:3},
+     {icon:'🚀', url:'/cherche/#s=17', lvl:3},
+     {icon:'🏰', url:'/cherche/#s=22', lvl:3},
    ]},
-  {name:'Cuisine', icon:'🧑‍🍳', url:'https://cuisine.montaigu.org/'},
-  {name:'Habille-moi', icon:'🧥', url:'https://habille.montaigu.org/',
+  {name:'Cuisine', icon:'🧑‍🍳', url:'/cuisine/'},
+  {name:'Habille-moi', icon:'🧥', url:'/habille/',
    shortcuts:[
-     {icon:'🌧️', url:'https://habille.montaigu.org/#w=pluie', lvl:1},
-     {icon:'❄️', url:'https://habille.montaigu.org/#w=neige', lvl:1},
-     {icon:'☀️', url:'https://habille.montaigu.org/#w=soleil', lvl:1},
+     {icon:'🌧️', url:'/habille/#w=pluie', lvl:1},
+     {icon:'❄️', url:'/habille/#w=neige', lvl:1},
+     {icon:'☀️', url:'/habille/#w=soleil', lvl:1},
    ]},
-  {name:'Le véto des doudous', icon:'🩹', url:'https://veto.montaigu.org/',
+  {name:'Le véto des doudous', icon:'🩹', url:'/veto/',
    shortcuts:[
-     {icon:'🐶', url:'https://veto.montaigu.org/#a=chien', lvl:1},
-     {icon:'🐱', url:'https://veto.montaigu.org/#a=chat', lvl:1},
-     {icon:'🐰', url:'https://veto.montaigu.org/#a=lapin', lvl:1},
-     {icon:'🧸', url:'https://veto.montaigu.org/#a=ours', lvl:1},
+     {icon:'🐶', url:'/veto/#a=chien', lvl:1},
+     {icon:'🐱', url:'/veto/#a=chat', lvl:1},
+     {icon:'🐰', url:'/veto/#a=lapin', lvl:1},
+     {icon:'🧸', url:'/veto/#a=ours', lvl:1},
    ]},
-  {name:'Trace et colorie', icon:'🖍️', url:'https://dessine.montaigu.org/',
+  {name:'Trace et colorie', icon:'🖍️', url:'/dessine/',
    shortcuts:[
-     {icon:'❤️', url:'https://dessine.montaigu.org/#d=coeur', lvl:1},
-     {icon:'🏠', url:'https://dessine.montaigu.org/#d=maison', lvl:2},
-     {icon:'🦋', url:'https://dessine.montaigu.org/#d=papillon', lvl:3},
+     {icon:'❤️', url:'/dessine/#d=coeur', lvl:1},
+     {icon:'🏠', url:'/dessine/#d=maison', lvl:2},
+     {icon:'🦋', url:'/dessine/#d=papillon', lvl:3},
    ]},
-  {name:'Le potager', icon:'🥕', url:'https://potager.montaigu.org/',
+  {name:'Le potager', icon:'🥕', url:'/potager/',
    shortcuts:[
-     {icon:'🥕', url:'https://potager.montaigu.org/#v=carotte', lvl:1},
-     {icon:'🍅', url:'https://potager.montaigu.org/#v=tomate', lvl:1},
-     {icon:'🍓', url:'https://potager.montaigu.org/#v=fraise', lvl:1},
+     {icon:'🥕', url:'/potager/#v=carotte', lvl:1},
+     {icon:'🍅', url:'/potager/#v=tomate', lvl:1},
+     {icon:'🍓', url:'/potager/#v=fraise', lvl:1},
    ]},
-  {name:'Trouve le chat', icon:'🐱', url:'https://chat.montaigu.org/',
+  {name:'Trouve le chat', icon:'🐱', url:'/chat/',
    shortcuts:[
-     {icon:'☀️', url:'https://chat.montaigu.org/#s=cour', lvl:1},
-     {icon:'🎄', url:'https://chat.montaigu.org/#s=marche', lvl:1},
-     {icon:'🏖️', url:'https://chat.montaigu.org/#s=plage', lvl:1},
-     {icon:'🧸', url:'https://chat.montaigu.org/#s=chambre', lvl:1},
-     {icon:'🎃', url:'https://chat.montaigu.org/#s=potager', lvl:1},
-     {icon:'⛵', url:'https://chat.montaigu.org/#s=port', lvl:1},
-     {icon:'⛺', url:'https://chat.montaigu.org/#s=camping', lvl:1},
+     {icon:'☀️', url:'/chat/#s=cour', lvl:1},
+     {icon:'🎄', url:'/chat/#s=marche', lvl:1},
+     {icon:'🏖️', url:'/chat/#s=plage', lvl:1},
+     {icon:'🧸', url:'/chat/#s=chambre', lvl:1},
+     {icon:'🎃', url:'/chat/#s=potager', lvl:1},
+     {icon:'⛵', url:'/chat/#s=port', lvl:1},
+     {icon:'⛺', url:'/chat/#s=camping', lvl:1},
    ]},
-  {name:'Bulles de chats', icon:'🫧', url:'https://bulles.montaigu.org/',
+  {name:'Bulles de chats', icon:'🫧', url:'/bulles/',
    shortcuts:[
-     {icon:'😺', url:'https://bulles.montaigu.org/#n=1', lvl:1},
-     {icon:'😸', url:'https://bulles.montaigu.org/#n=2', lvl:2},
-     {icon:'😻', url:'https://bulles.montaigu.org/#n=3', lvl:3},
+     {icon:'😺', url:'/bulles/#n=1', lvl:1},
+     {icon:'😸', url:'/bulles/#n=2', lvl:2},
+     {icon:'😻', url:'/bulles/#n=3', lvl:3},
    ]},
 ];
 

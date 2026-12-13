@@ -1,6 +1,7 @@
 /* thea-kit.js — petit kit commun aux jeux de Théa (copié tel quel dans chaque jeu).
  *
- * 1. Bouton 🌈 « retour à la liste des jeux » (https://thea.montaigu.org).
+ * 1. Bouton 🌈 « retour à la liste des jeux » (/ : l'accueil, même origine que les jeux
+ *    depuis le 14/12/2026, chaque jeu est sous https://thea.montaigu.org/<jeu>/).
  *    Une tape suffit (Alban, 29/11/2026 ; avant : 2 tapes anti-sortie accidentelle).
  * 2. Numéro de build et mise à jour. La page porte son numéro de build dans
  *    <meta name="thea-build" content="AAAAMMJJ-HHMM-empreinte"> (écrit par jeux-thea/tools/build.py,
@@ -69,7 +70,7 @@
   'use strict';
   var me = document.currentScript || {};
   var ds = (me && me.dataset) || {};
-  var HUB = 'https://thea.montaigu.org/';
+  var HUB = '/';   // accueil : même origine que les jeux (thea.montaigu.org/<jeu>/, 14/12/2026)
   var PERIOD = +ds.period || 60000;   // data-period (ms) : utile pour tester
 
   var css = '' +
@@ -379,7 +380,11 @@
     // vide les caches, réveille le service worker, recharge (bouton 🔄 ou data-update="auto")
     function doUpdate() {
       shown = true;
-      var clear = (window.caches && caches.keys) ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+      // tous les jeux partagent l'origine (14/12/2026) : on ne vide que les caches de CE jeu,
+      // nommés « <jeu>-<build> » par son sw.js, <jeu> = 1er segment du chemin (/cuisine/ → cuisine-…)
+      var seg = (location.pathname.split('/')[1] || '');
+      var mine = function (k) { return !seg || /\./.test(seg) || k.indexOf(seg + '-') === 0; };
+      var clear = (window.caches && caches.keys) ? caches.keys().then(function (ks) { return Promise.all(ks.filter(mine).map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
       var sw = (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); }) : Promise.resolve();
       Promise.all([clear, sw]).catch(function () {}).then(function () { location.reload(); });
     }
