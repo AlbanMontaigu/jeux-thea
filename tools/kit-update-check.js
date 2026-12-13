@@ -1,4 +1,4 @@
-// Test du kit : data-update="auto" recharge seul, une seule fois par build (pas de boucle) ; sans auto => bouton 🔄. Usage : node tools/kit-update-check.js [DOSSIER]
+// Test du kit : data-update="auto" recharge seul, une seule fois par build (pas de boucle) ; sans auto => bouton 🔄 ; 3 mises à jour d'affilée => un seul 🔄 ; étiquette « JJ/MM HH:MM ». Usage : node tools/kit-update-check.js [DOSSIER]
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), path = require('path');
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
@@ -72,6 +72,23 @@ const srv = http.createServer((req, res) => {
   await pg2.waitForSelector('.tk-upd', {timeout: 5000}).catch(() => {});
   t(await pg2.$('.tk-upd') !== null, 'sans auto : bouton 🔄');
   t(await pg2.evaluate(() => document.querySelector('meta[name="thea-build"]').content) === 'A', 'sans auto : pas de rechargement');
+  // 3 mises à jour d'affilée, vérifications simultanées (focus + online + visibilitychange) : un seul 🔄,
+  // qui charge la toute dernière version ; étiquette = « JJ/MM HH:MM » sans l'empreinte
+  build = '20261213-2135-aaaaaa';
+  const pg3 = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  await pg3.goto(url);
+  t(await pg3.evaluate(() => document.querySelector('.tk-build').textContent) === '13/12 21:35', 'étiquette « 13/12 21:35 » (sans empreinte)');
+  for (const nb of ['20261213-2140-bbbbbb', '20261213-2145-cccccc', '20261213-2150-dddddd']) {
+    build = nb;
+    await pg3.evaluate(() => { for (let i = 0; i < 3; i++) { dispatchEvent(new Event('focus')); dispatchEvent(new Event('online')); document.dispatchEvent(new Event('visibilitychange')); } });
+    await pg3.waitForTimeout(700);
+  }
+  const n = await pg3.$$eval('.tk-upd', x => x.length);
+  t(n === 1, '3 mises à jour d\'affilée : un seul 🔄 (' + n + ')');
+  if (process.env.SHOT) await pg3.screenshot({ path: process.env.SHOT });
+  await pg3.click('.tk-upd');
+  await pg3.waitForFunction(() => document.querySelector('meta[name="thea-build"]').content.endsWith('dddddd'), null, {timeout: 5000}).catch(() => {});
+  t(await pg3.evaluate(() => document.querySelector('meta[name="thea-build"]').content) === '20261213-2150-dddddd', '🔄 charge la toute dernière version');
   await b.close(); srv.close();
   console.log('VERDICT: ' + (ok ? 'OK' : 'FAIL'));
 });

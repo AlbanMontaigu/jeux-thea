@@ -4,18 +4,17 @@
  *    Une tape suffit (Alban, 29/11/2026 ; avant : 2 tapes anti-sortie accidentelle).
  * 2. Numéro de build et mise à jour. La page porte son numéro de build dans
  *    <meta name="thea-build" content="AAAAMMJJ-HHMM-empreinte"> (écrit par jeux-thea/tools/build.py,
- *    jamais à la main). Le kit l'affiche en tout petit en bas de l'écran. Toutes les 60 s (et au
+ *    jamais à la main). Le kit en affiche la date et l'heure (« 28/11 23:41 ») en tout petit en bas
+ *    de l'écran. Toutes les 60 s (et au
  *    retour sur l'onglet), il relit le numéro du index.html du serveur : s'il diffère de celui de
  *    la page, un petit bouton 🔄 discret apparaît (par défaut en haut à droite, blanc translucide
  *    avec une pastille verte, sans clignoter) ; une tape = rechargement propre (vide aussi le cache
- *    hors ligne du jeu s'il en a un). Page sans numéro : ni affichage ni 🔄 (avertissement console).
+ *    hors ligne du jeu s'il en a un). Toujours un seul 🔄, même après plusieurs mises à jour ; il charge
+ *    la toute dernière. Page sans numéro : ni affichage ni 🔄 (avertissement console).
  *
- * 3. Plein écran PAR DÉFAUT (Alban, 29/11/2026) : le navigateur exige un geste, donc la 1re tape
- *    n'importe où dans la page passe en plein écran (au lever du doigt, le geste du jeu n'est pas
- *    coupé). S'il en sort (geste retour de la tablette…), la tape suivante l'y remet. Seule une
- *    sortie par le bouton plein écran coupe ce retour automatique (jusqu'à ce qu'on y rentre par
- *    le bouton). Bouton plein écran : 4 coins qui s'écartent ; en plein écran ils se resserrent et
- *    une tape en sort. Rien de tout ça si le navigateur ne sait pas faire (iPhone).
+ * 3. Bouton plein écran ⛶ : 4 coins qui s'écartent ; en plein écran ils se resserrent et une tape
+ *    en sort. Jamais de plein écran automatique (Alban, 07/12/2026) : seul ce bouton y fait entrer
+ *    et sortir. Rien de tout ça si le navigateur ne sait pas faire (iPhone).
  *
  * Réglages par attributs sur la balise <script> :
  *   data-home="none"            pas de bouton 🌈 (ex. sur la page d'accueil elle-même)
@@ -347,10 +346,10 @@
     var META = /<meta\s+name="thea-build"\s+content="([^"]*)"/;
     var metaEl = document.querySelector('meta[name="thea-build"]');
     var BUILD = metaEl && metaEl.content;
-    // 20261128-2341-a1b2c3 → « 28/11 23:41 · a1b2c3 »
+    // 20261128-2341-a1b2c3 → « 28/11 23:41 » (affichage seul : l'empreinte reste dans la meta, Alban 13/12/2026)
     function label(b) {
       var m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)-(\w+)$/.exec(b);
-      return m ? m[3] + '/' + m[2] + ' ' + m[4] + ':' + m[5] + ' · ' + m[6] : b;
+      return m ? m[3] + '/' + m[2] + ' ' + m[4] + ':' + m[5] : b;
     }
     if (!BUILD) console.warn('thea-kit : pas de <meta name="thea-build"> — lancer jeux-thea/tools/build.py ; pas de détection de mise à jour');
     else if (ds.buildPos !== 'none') {
@@ -368,11 +367,15 @@
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
         .then(function (t) { var m = META.exec(t); return m && m[1]; });
     }
-    var shown = false;
+    // un seul 🔄, toujours (Alban, 13/12/2026) : focus, visibilitychange, online et la minuterie arrivent
+    // souvent ensemble ; sans « busy », chaque vérification en vol créait son propre bouton
+    var shown = false, busy = false, updBtn = null;
     function check() {
-      if (!BUILD || shown || document.hidden) return;
+      if (!BUILD || shown || busy || document.hidden) return;
+      busy = true;
       serverBuild().then(function (b) {
-        if (!b || b === BUILD) return;
+        busy = false;
+        if (!b || b === BUILD || shown) return;
         // auto : une seule tentative par numéro de build (si la page rechargée est encore l'ancienne, on
         // ne boucle pas : le bouton 🔄 prend le relais)
         var key = 'tk-auto-' + location.pathname, tried = null;
@@ -381,7 +384,7 @@
           try { sessionStorage.setItem(key, b); } catch (err) {}
           doUpdate();
         } else showUpdate();
-      }).catch(function () { /* hors ligne, session Access expirée… on réessaiera */ });
+      }).catch(function () { busy = false; /* hors ligne, session Access expirée… on réessaiera */ });
     }
     // vide les caches, réveille le service worker, recharge (bouton 🔄 ou data-update="auto")
     function doUpdate() {
@@ -390,9 +393,11 @@
       var sw = (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); }) : Promise.resolve();
       Promise.all([clear, sw]).catch(function () {}).then(function () { location.reload(); });
     }
+    // idempotent : le bouton recharge toujours la toute dernière version (index.html sans cache, caches vidés)
     function showUpdate() {
       shown = true;
-      var b = document.createElement('button');
+      if (updBtn || document.querySelector('.tk-upd')) return;
+      var b = updBtn = document.createElement('button');
       b.className = 'tk-btn tk-upd tk-' + (ds.updatePos || 'top-right');
       b.setAttribute('aria-label', 'Mettre à jour le jeu');
       b.textContent = '🔄';
