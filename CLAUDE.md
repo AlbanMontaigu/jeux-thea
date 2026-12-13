@@ -6,7 +6,7 @@ Page d'accueil https://thea.montaigu.org (liste des jeux de Théa) **et** source
 
 - `docs/FRAMEWORK.md` : le framework et la guidance complète (copié dans chaque jeu).
 - `docs/CLAUDE-commun.md` : le bloc de consignes injecté dans tous les `CLAUDE.md`.
-- `thea-kit.js` : le kit commun (🌈 retour, plein écran, numéro de build en bas, 🔄 quand le serveur a un autre build), copié dans chaque jeu.
+- `thea-kit.js` : le kit commun (🌈 retour, plein écran, date du build en haut à droite, 🔄 quand le serveur a un autre build), copié dans chaque jeu.
 - `tools/build.py` : écrit le numéro de build d'un jeu (`<meta name="thea-build">`, et `VERSION` de `sw.js`) ; `--check` pour contrôler.
 - `tools/perf-check.js` : mesure de fluidité d'un jeu sur le profil de la tablette (Redmi Pad 2), captures avant/après (FRAMEWORK § 17). Lancé depuis un jeu, jamais copié dedans.
 - `tools/sync.py` : propage les deux premiers, contrôle le kit (`--kit` pour le recopier). **À lancer après toute modification de l'un d'eux**, puis committer et pousser chaque dépôt touché.
@@ -81,7 +81,7 @@ Deux modes, selon le site (la commande exacte est dans la partie propre au jeu, 
 Vérifier (un `curl` public tombe sur la page Access, 302, ça ne prouve rien) :
 - `python3 ~/.openclaw/scripts/coolify-deploy.py --list` : nom, uuid et statut de chaque app.
 - `python3 ~/.openclaw/scripts/dedibox.py exec "docker ps --format '{{.Image}} {{.Status}}' | grep <uuid>"` : en mode GitHub, l'image porte le **SHA du commit** déployé (`<uuid>:<sha>`), à comparer à `git rev-parse HEAD`. En mode `deploy.py` (tag `latest`), regarder un fichier dans le conteneur (`docker exec <conteneur> grep … /usr/share/nginx/html/index.html`).
-- Côté tablette, le kit affiche 🔄 si le numéro de build du serveur a changé.
+- Côté tablette, le kit affiche 🔄 si le numéro de build du serveur a changé. La date du build est **tout en haut à droite** dans tous les jeux (Alban, 13/12/2026) : un jeu laisse ce coin libre (test `node ../jeux-thea/tools/kit-build-corner-check.js --only <jeu>`).
 
 Hors de portée d'une session de jeu (c'est le travail de Clawd) : créer l'app Coolify d'un nouveau jeu, l'ingress cloudflared, le CNAME, l'accès Cloudflare. Un nouveau jeu sans app Coolify → le demander, ne pas improviser.
 <!-- COMMUN:FIN -->

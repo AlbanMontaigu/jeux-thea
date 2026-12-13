@@ -4,10 +4,10 @@
  *    Une tape suffit (Alban, 29/11/2026 ; avant : 2 tapes anti-sortie accidentelle).
  * 2. Numéro de build et mise à jour. La page porte son numéro de build dans
  *    <meta name="thea-build" content="AAAAMMJJ-HHMM-empreinte"> (écrit par jeux-thea/tools/build.py,
- *    jamais à la main). Le kit en affiche la date et l'heure (« 28/11 23:41 ») en tout petit en bas
- *    de l'écran. Toutes les 60 s (et au
+ *    jamais à la main). Le kit en affiche la date et l'heure (« 28/11 23:41 ») en tout petit, tout en
+ *    haut à droite de l'écran, dans TOUS les jeux (Alban, 13/12/2026). Toutes les 60 s (et au
  *    retour sur l'onglet), il relit le numéro du index.html du serveur : s'il diffère de celui de
- *    la page, un petit bouton 🔄 discret apparaît (par défaut en haut à droite, blanc translucide
+ *    la page, un petit bouton 🔄 discret apparaît (par défaut en haut à droite, juste sous la date, blanc translucide
  *    avec une pastille verte, sans clignoter) ; une tape = rechargement propre (vide aussi le cache
  *    hors ligne du jeu s'il en a un). Toujours un seul 🔄, même après plusieurs mises à jour ; il charge
  *    la toute dernière. Page sans numéro : ni affichage ni 🔄 (avertissement console).
@@ -30,7 +30,7 @@
  *                               il se met juste à côté
  *   data-fs-after="#home"       au lieu d'un coin : bouton posé dans la page, juste après cet élément
  *                               (ex. dans une barre d'outils, pour ne rien cacher du jeu)
- *   data-build-pos="bottom-right"  bottom-right (défaut) | bottom-left | bottom-center ; "none" = caché
+ *   data-build-pos="none"       date du build cachée (sinon toujours tout en haut à droite)
  *   data-period="60000"        intervalle de vérification en ms
  * Chaque bouton a la classe tk-btn + tk-home / tk-upd / tk-fs : un jeu peut les replacer en CSS.
  * Le numéro de build a la classe tk-build (texte, jamais touchable).
@@ -39,8 +39,8 @@
  * apparaît) DANS cet élément (ex. la barre d'outils), en boutons normaux (classe tk-docked, taille
  * réglable par la variable CSS --tk-size) : plus rien ne flotte au-dessus du jeu.
  * TheaKit.dock(null) les remet à leur place d'origine. Sans appel à dock(), rien ne change.
- * TheaKit.buildIn(element) range de même le numéro de build dans un élément du jeu (ex. un coin libre
- * d'un en-tête, quand le bas de l'écran est occupé par le jeu) ; TheaKit.buildIn(null) le remet en bas.
+ * La date du build, elle, reste toujours en haut à droite de l'écran (plus de TheaKit.buildIn) : un jeu
+ * laisse ce coin libre (≈ 10 × 3 vmin), ou ≈ 10 × 11 vmin s'il ne range pas 🔄 avec dock().
  *
  * 4. Bouton d'aide 👆 (Alban, 06/12/2026 : « l'aide ne doit pas venir seule »). L'aide d'un jeu ne
  *    s'affiche QUE quand l'enfant tape ce bouton ; si rien ne se passe pendant `idle` secondes, seul le
@@ -84,7 +84,7 @@
     '.tk-top-left{top:2vmin;left:2vmin}.tk-top-right{top:2vmin;right:2vmin}' +
     '.tk-bottom-left{bottom:2vmin;left:2vmin}.tk-bottom-right{bottom:2vmin;right:2vmin}' +
     '.tk-top-center{top:2vmin;left:50%;margin-left:-5vmin}.tk-bottom-center{bottom:2vmin;left:50%;margin-left:-5vmin}' +
-    '.tk-upd.tk-top-right{top:1.5vmin;right:1.5vmin}.tk-upd.tk-top-center,.tk-upd.tk-bottom-center{margin-left:-3.5vmin}' +
+    '.tk-upd.tk-top-right{top:calc(1.2vmin + max(9px,1.4vmin));right:1.2vmin}.tk-upd.tk-top-center,.tk-upd.tk-bottom-center{margin-left:-3.5vmin}' +
     '.tk-fs{width:10vmin;height:10vmin;padding:2.2vmin;background:rgba(255,255,255,.85);box-shadow:0 .6vmin 0 rgba(0,0,0,.15);opacity:.8}' +
     '.tk-fs svg{width:100%;height:100%;display:block}.tk-fs:active{transform:scale(.9)}' +
     '.tk-fs.tk-next.tk-top-left,.tk-fs.tk-next.tk-bottom-left{left:14vmin}.tk-fs.tk-next.tk-top-right,.tk-fs.tk-next.tk-bottom-right{right:14vmin}' +
@@ -96,9 +96,7 @@
     /* numéro de build : minuscule, translucide, ne capte aucune tape */
     '.tk-build{position:fixed;z-index:2147483000;font:max(9px,1.4vmin)/1 system-ui,sans-serif;color:rgba(60,40,30,.4);' +
     'pointer-events:none;user-select:none;-webkit-user-select:none;white-space:nowrap}' +
-    '.tk-build.tk-bottom-right{bottom:.5vmin;right:1vmin}.tk-build.tk-bottom-left{bottom:.5vmin;left:1vmin}' +
-    '.tk-build.tk-bottom-center{bottom:.5vmin;left:50%;transform:translateX(-50%)}' +
-    '.tk-build.tk-build-in{position:static;transform:none;margin:1vmin}' +
+    '.tk-build{top:.5vmin;right:1vmin}' +
     /* bouton d'aide 👆 (main du doigt tendu, même dessin que la cuisine) et son dandinement */
     '.tk-help{position:relative;flex:none;width:var(--tk-help-size,12vmin);height:var(--tk-help-size,12vmin);padding:0;background:#fff;' +
     'border:.6vmin solid #ff8fb1;box-shadow:0 .8vmin 0 #ffb3cd}' +
@@ -136,13 +134,7 @@
     var pos = b.className.split(/\s+/).filter(function (c) { return /^tk-(top|bottom)-|^tk-(next|inline)$/.test(c); });
     var x = {b: b, home: home, pos: pos}; btns.push(x); put(x);
   }
-  var tag = null, tagHost = null, tagPos = '';  // numéro de build, l'élément qui l'accueille (null = en bas de l'écran), sa classe de coin
-  function putTag() {
-    if (!tag) return;
-    tag.classList.toggle('tk-build-in', !!tagHost);
-    tag.classList.toggle(tagPos, !tagHost);        // rangé, il perd son coin (sinon top/left du jeu + bottom/right du coin l'étirent)
-    (tagHost || document.body).appendChild(tag);
-  }
+  var tag = null;                        // date du build, toujours en haut à droite de l'écran
   var HAND = '<svg viewBox="0 0 100 100"><path d="M40 8 Q48 2 54 8 L56 46 Q62 40 70 44 Q78 42 82 50 Q90 50 90 60 L88 80 Q84 96 64 96 L50 96 ' +
     'Q36 96 30 84 L18 62 Q14 54 22 52 Q28 52 34 60 L36 64 L36 14 Q36 10 40 8Z" fill="#ffe0c2" stroke="#5b3a29" stroke-width="4" stroke-linejoin="round"/>' +
     '<path d="M56 46 L57 62 M70 44 L71 62" stroke="#5b3a29" stroke-width="3" stroke-linecap="round"/></svg>';
@@ -275,7 +267,6 @@
   }
   window.TheaKit = {
     dock: function (el) { dockEl = el || null; btns.forEach(put); },
-    buildIn: function (el) { tagHost = el || null; putTag(); },
     show: function (o) { ready(function () { show(o); }); },
     hide: hideShow,
     showing: function () { return !!shown; },
@@ -354,11 +345,10 @@
     if (!BUILD) console.warn('thea-kit : pas de <meta name="thea-build"> — lancer jeux-thea/tools/build.py ; pas de détection de mise à jour');
     else if (ds.buildPos !== 'none') {
       tag = document.createElement('div');
-      tagPos = 'tk-' + (ds.buildPos || 'bottom-right');
       tag.className = 'tk-build';
       tag.setAttribute('aria-hidden', 'true');
       tag.textContent = label(BUILD);
-      putTag();
+      document.body.appendChild(tag);
     }
     // le numéro de build du index.html sur le serveur (jamais celui d'un cache)
     function serverBuild() {
