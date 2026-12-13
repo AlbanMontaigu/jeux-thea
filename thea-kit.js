@@ -65,6 +65,13 @@
  *    des deux (suivie à chaque image : ça marche si la cible bouge). `pad` (vmin, défaut 2.5), `min` (taille
  *    mini du trou, vmin, défaut 12). Rien ne capte les tapes. Disparaît à la première tape de l'enfant
  *    (hors 👆), à aide.arm()/aide.stop(), ou par TheaKit.hide().
+ *
+ * 6. Zones sûres (14/12/2026 : en appli installée sur Android, Chrome dessine sous la barre d'état et la barre
+ *    de navigation). Le kit définit sur :root --sat / --sar / --sab / --sal = env(safe-area-inset-top/right/
+ *    bottom/left, 0px) et en écarte ses propres boutons et la date. Chaque page (meta viewport avec
+ *    viewport-fit=cover) s'en sert pour son conteneur racine et ses éléments fixés (padding: var(--sat) …) ;
+ *    le décor peut passer sous les barres. Le voile de TheaKit.show couvre tout l'écran, barres comprises.
+ *    Test : tools/safe-area-check.js (force 40 px en haut, 48 px en bas).
  */
 (function () {
   'use strict';
@@ -74,6 +81,9 @@
   var PERIOD = +ds.period || 60000;   // data-period (ms) : utile pour tester
 
   var css = '' +
+    /* zones sûres (barres système Android en appli installée, edge-to-edge, 14/12/2026) : chaque page s'écarte de
+       --sat/--sar/--sab/--sal ; les tests les forcent (tools/safe-area-check.js) */
+    ':root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}' +
     '.tk-btn{position:fixed;z-index:2147483000;display:flex;align-items:center;justify-content:center;border:none;border-radius:50%;' +
     'cursor:pointer;line-height:1;font-family:system-ui,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;' +
     '-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:transform .2s}' +
@@ -82,13 +92,13 @@
     'animation:tk-fade .6s ease-out}' +
     '.tk-upd::after{content:"";position:absolute;top:.3vmin;right:.3vmin;width:1.8vmin;height:1.8vmin;border-radius:50%;background:#5fcf4f;border:.3vmin solid #fff}' +
     '.tk-upd:active{transform:scale(.9)}' +
-    '.tk-top-left{top:2vmin;left:2vmin}.tk-top-right{top:2vmin;right:2vmin}' +
-    '.tk-bottom-left{bottom:2vmin;left:2vmin}.tk-bottom-right{bottom:2vmin;right:2vmin}' +
-    '.tk-top-center{top:2vmin;left:50%;margin-left:-5vmin}.tk-bottom-center{bottom:2vmin;left:50%;margin-left:-5vmin}' +
-    '.tk-upd.tk-top-right{top:calc(1.2vmin + max(9px,1.4vmin));right:1.2vmin}.tk-upd.tk-top-center,.tk-upd.tk-bottom-center{margin-left:-3.5vmin}' +
+    '.tk-top-left{top:calc(2vmin + var(--sat));left:calc(2vmin + var(--sal))}.tk-top-right{top:calc(2vmin + var(--sat));right:calc(2vmin + var(--sar))}' +
+    '.tk-bottom-left{bottom:calc(2vmin + var(--sab));left:calc(2vmin + var(--sal))}.tk-bottom-right{bottom:calc(2vmin + var(--sab));right:calc(2vmin + var(--sar))}' +
+    '.tk-top-center{top:calc(2vmin + var(--sat));left:50%;margin-left:-5vmin}.tk-bottom-center{bottom:calc(2vmin + var(--sab));left:50%;margin-left:-5vmin}' +
+    '.tk-upd.tk-top-right{top:calc(1.2vmin + max(9px,1.4vmin) + var(--sat));right:calc(1.2vmin + var(--sar))}.tk-upd.tk-top-center,.tk-upd.tk-bottom-center{margin-left:-3.5vmin}' +
     '.tk-fs{width:10vmin;height:10vmin;padding:2.2vmin;background:rgba(255,255,255,.85);box-shadow:0 .6vmin 0 rgba(0,0,0,.15);opacity:.8}' +
     '.tk-fs svg{width:100%;height:100%;display:block}.tk-fs:active{transform:scale(.9)}' +
-    '.tk-fs.tk-next.tk-top-left,.tk-fs.tk-next.tk-bottom-left{left:14vmin}.tk-fs.tk-next.tk-top-right,.tk-fs.tk-next.tk-bottom-right{right:14vmin}' +
+    '.tk-fs.tk-next.tk-top-left,.tk-fs.tk-next.tk-bottom-left{left:calc(14vmin + var(--sal))}.tk-fs.tk-next.tk-top-right,.tk-fs.tk-next.tk-bottom-right{right:calc(14vmin + var(--sar))}' +
     '.tk-fs.tk-inline{position:relative;flex:none;width:9vh;height:9vh;padding:2vh;z-index:auto}' +
     /* rangés dans un conteneur du jeu : plus de position fixe, taille donnée par --tk-size */
     '.tk-btn.tk-docked{position:relative;top:auto;right:auto;bottom:auto;left:auto;margin:0;flex:none;z-index:auto;' +
@@ -97,18 +107,18 @@
     /* numéro de build : minuscule, translucide, ne capte aucune tape */
     '.tk-build{position:fixed;z-index:2147483000;font:max(9px,1.4vmin)/1 system-ui,sans-serif;color:rgba(60,40,30,.4);' +
     'pointer-events:none;user-select:none;-webkit-user-select:none;white-space:nowrap}' +
-    '.tk-build{top:.5vmin;right:1vmin}' +
+    '.tk-build{top:calc(.5vmin + var(--sat));right:calc(1vmin + var(--sar))}' +
     /* bouton d'aide 👆 (main du doigt tendu, même dessin que la cuisine) et son dandinement */
     '.tk-help{position:relative;flex:none;width:var(--tk-help-size,12vmin);height:var(--tk-help-size,12vmin);padding:0;background:#fff;' +
     'border:.6vmin solid #ff8fb1;box-shadow:0 .8vmin 0 #ffb3cd}' +
-    '.tk-help.tk-free{position:fixed;z-index:2147483000;left:2vmin;bottom:2vmin}' +
+    '.tk-help.tk-free{position:fixed;z-index:2147483000;left:calc(2vmin + var(--sal));bottom:calc(2vmin + var(--sab))}' +
     '.tk-help svg{width:65%;height:65%;display:block}.tk-help:active{transform:translateY(.6vmin);box-shadow:none}' +
     '.tk-help.tk-nudge{animation:tk-nudge 1.4s ease-in-out infinite;border-color:#ff9f1c;box-shadow:0 0 0 1vmin #ffd23f,0 .8vmin 0 #ffb3cd}' +
     '@keyframes tk-nudge{0%,60%,100%{transform:none}10%{transform:rotate(-14deg) scale(1.15)}20%{transform:rotate(14deg) scale(1.15)}' +
     '30%{transform:rotate(-10deg) scale(1.1)}40%{transform:rotate(8deg)}}' +
     '@keyframes tk-pop{from{transform:scale(0)}to{transform:scale(1)}}' +
     /* « montre-moi » : voile sombre troué + anneaux dorés + main */
-    '.tk-spot{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147482990;pointer-events:none;animation:tk-in .35s ease-out}' +
+    '.tk-spot{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:2147482990;pointer-events:none;animation:tk-in .35s ease-out}' +
     /* perf. tablette : le voile et l'anneau fin sont peints une fois (redessinés seulement si une cible bouge) ; la pulsation
        est un anneau épais à part dont seule l'opacité s'anime (sur le GPU, sans repeindre l'écran) */
     '.tk-spot .tk-ring{fill:none;stroke:#ffd23f;stroke-width:.7vmin;opacity:.75}' +
