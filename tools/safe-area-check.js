@@ -93,7 +93,8 @@ const SPOT = async pg => pg.evaluate(async () => {
   return out;
 });
 
-(async () => {
+module.exports = { MEASURE, serve, WS, START };
+if (require.main === module) (async () => {
   const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const browser = await chromium.launch({ executablePath: CHROME, headless: true });
   let fail = 0;

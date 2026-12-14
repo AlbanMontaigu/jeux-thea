@@ -72,6 +72,20 @@
  *    viewport-fit=cover) s'en sert pour son conteneur racine et ses éléments fixés (padding: var(--sat) …) ;
  *    le décor peut passer sous les barres. Le voile de TheaKit.show couvre tout l'écran, barres comprises.
  *    Test : tools/safe-area-check.js (force 40 px en haut, 48 px en bas).
+ *
+ * 7. Recalcul de la mise en page (14/12/2026 : en appli installée sur Android, Chrome démarre avec une taille
+ *    et des zones sûres provisoires puis les corrige SANS émettre `resize` ; les mises en page calculées en JS
+ *    restaient figées jusqu'à un aller-retour en plein écran). Une sonde invisible (position:fixed; inset:0;
+ *    padding: env(safe-area-inset-*)) suivie par ResizeObserver, plus visualViewport, orientationchange,
+ *    pageshow, visibilitychange, fullscreenchange, display-mode et un filet au démarrage (image suivante,
+ *    150 ms, 0,5 s, 1,5 s, 3 s après load) : si la géométrie a VRAIMENT changé (taille ou insets), le kit émet
+ *    un `resize` synthétique (une fois par image au plus) et appelle les fonctions TheaKit.onLayout(fn).
+ *    Un jeu ne fige donc jamais sa mise en page à l'init : il la calcule dans son écouteur `resize` (ou
+ *    onLayout), sans toucher à l'état de la partie. TheaKit.relayout() force une vérification,
+ *    TheaKit.layouts() = nombre de recalculs émis (tests). En appli installée hors plein écran, si Chrome
+ *    donne encore des insets à 0, le kit reprend les derniers insets connus pour cet écran et cette
+ *    orientation (mémorisés en localStorage, partagés par tous les jeux) et relit la meta viewport une fois
+ *    pour que Chrome renvoie les vrais. Test : tools/relayout-check.js.
  */
 (function () {
   'use strict';
@@ -105,6 +119,9 @@
     'width:var(--tk-size,8vmin);height:var(--tk-size,8vmin);font-size:calc(var(--tk-size,8vmin) * .6)}' +
     '.tk-btn.tk-docked.tk-fs{padding:calc(var(--tk-size,8vmin) * .22)}' +
     /* numéro de build : minuscule, translucide, ne capte aucune tape */
+    '.tk-probe{position:fixed;left:0;top:0;right:0;bottom:0;box-sizing:border-box;visibility:hidden;pointer-events:none;z-index:-2147483000;' +
+    'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}' +
+    '.tk-probe>div{width:100%;height:100%}' +
     '.tk-build{position:fixed;z-index:2147483000;font:max(9px,1.4vmin)/1 system-ui,sans-serif;color:rgba(60,40,30,.4);' +
     'pointer-events:none;user-select:none;-webkit-user-select:none;white-space:nowrap}' +
     '.tk-build{top:calc(.5vmin + var(--sat));right:calc(1vmin + var(--sar))}' +
@@ -276,7 +293,93 @@
       nudging: function () { return b.classList.contains('tk-nudge'); }
     };
   }
+  /* ---------- 7. Recalcul de la mise en page (voir en-tête) ---------- */
+  var lay = { n: 0, key: null, hooks: [], raf: 0, probe: null, nudged: false };
+  var SA = ['top', 'right', 'bottom', 'left'], SV = ['--sat', '--sar', '--sab', '--sal'];
+  function standalone() {
+    return !!((window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches)) || navigator.standalone);
+  }
+  function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function insets() {
+    if (!lay.probe) return [0, 0, 0, 0];
+    var c = getComputedStyle(lay.probe);
+    return SA.map(function (k) { return Math.round(parseFloat(c['padding' + k[0].toUpperCase() + k.slice(1)]) || 0); });
+  }
+  function memKey() {
+    var a = screen.width, b = screen.height;
+    return 'tk-sa-' + Math.min(a, b) + 'x' + Math.max(a, b) + '-' + (innerWidth > innerHeight ? 'l' : 'p');
+  }
+  // appli installée, hors plein écran : insets réels mémorisés, ou derniers insets connus si Chrome dit encore 0
+  function memo(ins) {
+    var root = document.documentElement.style, used = false;
+    if (standalone() && !isFull()) {
+      if (ins[0] + ins[1] + ins[2] + ins[3] > 0) { try { localStorage.setItem(memKey(), ins.join(',')); } catch (e) {} }
+      else {
+        var m = null; try { m = localStorage.getItem(memKey()); } catch (e) {}
+        if (m) {
+          m = m.split(',');
+          SV.forEach(function (v, i) { root.setProperty(v, 'max(env(safe-area-inset-' + SA[i] + ',0px),' + (+m[i] || 0) + 'px)'); });
+          used = true;
+        }
+        if (!lay.nudged && document.readyState === 'complete') nudge();
+      }
+    }
+    if (!used && root.getPropertyValue('--sat')) SV.forEach(function (v) { root.removeProperty(v); });
+    return used;
+  }
+  // relit la meta viewport (une seule fois) : Chrome réévalue le bord à bord et renvoie ses insets
+  function nudge() {
+    lay.nudged = true;
+    var vp = document.querySelector('meta[name="viewport"]');
+    if (!vp || !/viewport-fit\s*=\s*cover/.test(vp.content)) return;
+    var c = vp.content;
+    vp.content = c.replace(/,?\s*viewport-fit\s*=\s*cover/, '');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { vp.content = c; schedule(); }); });
+  }
+  function geomKey(used) {
+    var v = window.visualViewport, ins = insets(), p = lay.probe && lay.probe.firstChild;
+    return [innerWidth, innerHeight, v ? Math.round(v.width) + 'x' + Math.round(v.height) : '',
+      p ? p.clientWidth + 'x' + p.clientHeight : '', ins.join(','), used ? 'm' : ''].join('|');
+  }
+  function measure(emit) {
+    lay.raf = 0;
+    var used = memo(insets()), k = geomKey(used);
+    if (k === lay.key) return;
+    var first = lay.key === null;
+    lay.key = k;
+    if (first || !emit) return;
+    lay.n++;
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+    lay.hooks.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
+  }
+  function schedule() { if (!lay.raf) lay.raf = requestAnimationFrame(function () { measure(true); }); }
+  function startLayout() {
+    var p = lay.probe = document.createElement('div');
+    p.className = 'tk-probe'; p.setAttribute('aria-hidden', 'true');
+    p.appendChild(document.createElement('div'));
+    document.body.appendChild(p);
+    measure(false);
+    if (window.ResizeObserver) { var ro = new ResizeObserver(schedule); ro.observe(p); ro.observe(p.firstChild); }
+    // un vrai resize : les jeux l'ont déjà reçu, on note seulement la nouvelle géométrie (pas de doublon)
+    window.addEventListener('resize', function (e) { if (e.isTrusted) requestAnimationFrame(function () { measure(false); }); });
+    if (window.visualViewport) visualViewport.addEventListener('resize', schedule);
+    window.addEventListener('orientationchange', function () { schedule(); setTimeout(schedule, 300); });
+    window.addEventListener('pageshow', schedule);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });
+    document.addEventListener('fullscreenchange', schedule);
+    document.addEventListener('webkitfullscreenchange', schedule);
+    if (window.matchMedia) {
+      var mq = matchMedia('(display-mode: standalone)');
+      if (mq.addEventListener) mq.addEventListener('change', schedule); else if (mq.addListener) mq.addListener(schedule);
+    }
+    var net = function () { schedule(); [150, 500, 1500, 3000].forEach(function (t) { setTimeout(schedule, t); }); };
+    if (document.readyState === 'complete') net(); else window.addEventListener('load', net);
+  }
+
   window.TheaKit = {
+    onLayout: function (fn) { if (typeof fn === 'function') lay.hooks.push(fn); },
+    relayout: function () { schedule(); },
+    layouts: function () { return lay.n; },
     dock: function (el) { dockEl = el || null; btns.forEach(put); },
     show: function (o) { ready(function () { show(o); }); },
     hide: hideShow,
@@ -293,6 +396,7 @@
 
   ready(function () {
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    startLayout();
 
     /* ---------- 1. Retour à la liste des jeux ---------- */
     if (ds.home !== 'none') {
