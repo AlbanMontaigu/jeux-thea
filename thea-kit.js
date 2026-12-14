@@ -109,7 +109,7 @@
     '.tk-top-left{top:calc(2vmin + var(--sat));left:calc(2vmin + var(--sal))}.tk-top-right{top:calc(2vmin + var(--sat));right:calc(2vmin + var(--sar))}' +
     '.tk-bottom-left{bottom:calc(2vmin + var(--sab));left:calc(2vmin + var(--sal))}.tk-bottom-right{bottom:calc(2vmin + var(--sab));right:calc(2vmin + var(--sar))}' +
     '.tk-top-center{top:calc(2vmin + var(--sat));left:50%;margin-left:-5vmin}.tk-bottom-center{bottom:calc(2vmin + var(--sab));left:50%;margin-left:-5vmin}' +
-    '.tk-upd.tk-top-right{top:calc(1.2vmin + max(9px,1.4vmin) + var(--sat));right:calc(1.2vmin + var(--sar))}.tk-upd.tk-top-center,.tk-upd.tk-bottom-center{margin-left:-3.5vmin}' +
+    '.tk-upd.tk-top-right{top:calc(2.8vmin + max(9px,1.4vmin) + var(--sat));right:calc(2.5vmin + var(--sar))}.tk-upd.tk-top-center,.tk-upd.tk-bottom-center{margin-left:-3.5vmin}' +
     '.tk-fs{width:10vmin;height:10vmin;padding:2.2vmin;background:rgba(255,255,255,.85);box-shadow:0 .6vmin 0 rgba(0,0,0,.15);opacity:.8}' +
     '.tk-fs svg{width:100%;height:100%;display:block}.tk-fs:active{transform:scale(.9)}' +
     '.tk-fs.tk-next.tk-top-left,.tk-fs.tk-next.tk-bottom-left{left:calc(14vmin + var(--sal))}.tk-fs.tk-next.tk-top-right,.tk-fs.tk-next.tk-bottom-right{right:calc(14vmin + var(--sar))}' +
@@ -124,7 +124,7 @@
     '.tk-probe>div{width:100%;height:100%}' +
     '.tk-build{position:fixed;z-index:2147483000;font:max(9px,1.4vmin)/1 system-ui,sans-serif;color:rgba(60,40,30,.4);' +
     'pointer-events:none;user-select:none;-webkit-user-select:none;white-space:nowrap}' +
-    '.tk-build{top:calc(.5vmin + var(--sat));right:calc(1vmin + var(--sar))}' +
+    '.tk-build{top:calc(2vmin + var(--sat));right:calc(2.5vmin + var(--sar))}' +
     /* bouton d'aide 👆 (main du doigt tendu, même dessin que la cuisine) et son dandinement */
     '.tk-help{position:relative;flex:none;width:var(--tk-help-size,12vmin);height:var(--tk-help-size,12vmin);padding:0;background:#fff;' +
     'border:.6vmin solid #ff8fb1;box-shadow:0 .8vmin 0 #ffb3cd}' +
