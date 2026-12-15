@@ -14,7 +14,7 @@ Page d'accueil https://thea.montaigu.org (liste des jeux de Théa) **et** source
 
 ## Fichiers de l'accueil
 
-- `index.html` : la page ; tableau `GAMES` = la liste des jeux (nom, icône, url, raccourcis). Ajouter un jeu = une entrée.
+- `index.html` : la page ; tableau `GAMES` = la liste des jeux (nom, icône, url). Ajouter un jeu = une entrée.
 - `icon-*.svg` : icônes des jeux ; `manifest.webmanifest` : mode appli + raccourcis d'icône.
 - `README.md` : infra (apps Coolify, ingress cloudflared, uuid).
 
