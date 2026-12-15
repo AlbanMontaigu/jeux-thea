@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="thea-build" content="20261214-0852-156076">
+<meta name="thea-build" content="20261215-0835-f19389">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#8fd3ff">
 <meta name="mobile-web-app-capable" content="yes">
@@ -31,26 +31,16 @@ h1{flex:none;font-size:clamp(18px,5vmin,44px);letter-spacing:.3vmin;color:#fff;t
 h1 span{display:inline-block;animation:bob 2.4s ease-in-out infinite}
 h1 span:nth-child(2n){animation-delay:.3s}
 
-.games{flex:1;min-height:0;width:100%;max-width:1400px;display:grid;gap:2vmin}
-/* carte = cellule de la grille ; tailles internes en cqmin (relatives à la carte) */
-.card{container-type:size;min-width:0;min-height:0;border-radius:4vmin;background:#fff;box-shadow:0 1vmin 0 rgba(0,0,0,.12);overflow:hidden}
-.card-in{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqmin;padding:4cqmin}
-.game{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqmin;text-decoration:none;color:inherit;transition:transform .15s}
-.game:active{transform:scale(.93)}
-.game .big{font-size:36cqmin;line-height:1;filter:drop-shadow(0 1cqmin .8cqmin rgba(0,0,0,.2));animation:bob 2.6s ease-in-out infinite}
-.card.many .big{font-size:26cqmin}
-.game .name{font-size:clamp(11px,8cqmin,30px);font-weight:700;opacity:.8;text-align:center;line-height:1.1}
-.game.soon{opacity:.55;filter:grayscale(.5);pointer-events:none}
-.game.soon::after{content:"bientôt";position:absolute;top:2vmin;right:3vmin;font-size:2.6vmin;background:#ffd54f;color:#5a3a6e;padding:.5vmin 1.8vmin;border-radius:3vmin;font-weight:700}
+.games{flex:1;min-height:0;width:100%;max-width:1400px;display:grid;justify-content:center;align-content:center;column-gap:var(--gx,24px);row-gap:var(--gy,16px)}
+/* tuile = une grande icône + le titre en dessous ; tout est le lien. Tailles posées par layout() (--icon, --fs) */
+.card{display:flex;flex-direction:column;align-items:center;gap:var(--gi,10px);min-width:0;text-decoration:none;color:#5a3a6e;transition:transform .15s}
+.card:active{transform:scale(.93)}
+.card .big{flex:none;display:flex;align-items:center;justify-content:center;width:var(--icon,120px);height:var(--icon,120px);border-radius:22%;background:#fff;box-shadow:0 calc(var(--icon,120px)*.05) 0 rgba(0,0,0,.12);font-size:calc(var(--icon,120px)*.6);line-height:1}
+.card .big span{display:block;animation:bob 2.6s ease-in-out infinite}
+.card .name{max-width:100%;font-size:var(--fs,18px);font-weight:800;line-height:1.2;text-align:center;padding:.25em .6em;border-radius:.8em;background:rgba(255,255,255,.9);overflow-wrap:break-word}
+.card.soon{opacity:.55;filter:grayscale(.5);pointer-events:none}
 
-/* raccourcis : lancent directement un tableau précis */
-.shorts{flex:none;display:flex;flex-wrap:wrap;gap:2cqmin;justify-content:center;max-width:100%}
-.shorts a{display:flex;align-items:center;justify-content:center;width:15cqmin;height:15cqmin;font-size:9cqmin;border-radius:50%;background:#fff3c4;box-shadow:0 .8cqmin 0 rgba(0,0,0,.1);text-decoration:none;transition:transform .15s}
-.card.many .shorts a{width:13cqmin;height:13cqmin;font-size:8cqmin}
-.shorts a:active{transform:scale(.88)}
-.shorts a.l2{background:#d9f2ff}.shorts a.l3{background:#ffe0ec}
-
-@keyframes bob{50%{transform:translateY(-1.5cqmin)}}
+@keyframes bob{50%{transform:translateY(-6%)}}
 h1 span{animation-name:bobh}
 @keyframes bobh{50%{transform:translateY(-.8vmin)}}
 </style>
@@ -66,101 +56,54 @@ h1 span{animation-name:bobh}
 <script src="thea-kit.js" data-home="none" data-update="auto" data-update-pos="top-right"></script>
 
 <script>
-/* La liste des jeux. Ajouter un jeu = ajouter une entrée ici.
-   shortcuts : raccourcis vers un endroit précis du jeu (ex. un tableau du cherche-et-trouve). */
+/* La liste des jeux. Ajouter un jeu = ajouter une entrée ici (nom, icône, url). */
 const GAMES = [
-  {name:'Cherche et trouve', icon:'🔎', url:'/cherche/',
-   shortcuts:[
-     {icon:'🐄', url:'/cherche/#s=0', lvl:1},
-     {icon:'🐠', url:'/cherche/#s=2', lvl:1},
-     {icon:'⛱️', url:'/cherche/#s=3', lvl:1},
-     {icon:'🦁', url:'/cherche/#s=7', lvl:1},
-     {icon:'🍎', url:'/cherche/#s=8', lvl:2},
-     {icon:'🐧', url:'/cherche/#s=12', lvl:2},
-     {icon:'🐒', url:'/cherche/#s=13', lvl:2},
-     {icon:'🧸', url:'/cherche/#s=16', lvl:3},
-     {icon:'🚀', url:'/cherche/#s=17', lvl:3},
-     {icon:'🏰', url:'/cherche/#s=22', lvl:3},
-   ]},
+  {name:'Cherche et trouve', icon:'🔎', url:'/cherche/'},
   {name:'Cuisine', icon:'🧑‍🍳', url:'/cuisine/'},
-  {name:'Habille-moi', icon:'🧥', url:'/habille/',
-   shortcuts:[
-     {icon:'🌧️', url:'/habille/#w=pluie', lvl:1},
-     {icon:'❄️', url:'/habille/#w=neige', lvl:1},
-     {icon:'☀️', url:'/habille/#w=soleil', lvl:1},
-   ]},
-  {name:'Le véto des doudous', icon:'🩹', url:'/veto/',
-   shortcuts:[
-     {icon:'🐶', url:'/veto/#a=chien', lvl:1},
-     {icon:'🐱', url:'/veto/#a=chat', lvl:1},
-     {icon:'🐰', url:'/veto/#a=lapin', lvl:1},
-     {icon:'🧸', url:'/veto/#a=ours', lvl:1},
-   ]},
-  {name:'Trace et colorie', icon:'🖍️', url:'/dessine/',
-   shortcuts:[
-     {icon:'❤️', url:'/dessine/#d=coeur', lvl:1},
-     {icon:'🏠', url:'/dessine/#d=maison', lvl:2},
-     {icon:'🦋', url:'/dessine/#d=papillon', lvl:3},
-   ]},
-  {name:'Le potager', icon:'🥕', url:'/potager/',
-   shortcuts:[
-     {icon:'🥕', url:'/potager/#v=carotte', lvl:1},
-     {icon:'🍅', url:'/potager/#v=tomate', lvl:1},
-     {icon:'🍓', url:'/potager/#v=fraise', lvl:1},
-   ]},
-  {name:'Trouve le chat', icon:'🐱', url:'/chat/',
-   shortcuts:[
-     {icon:'☀️', url:'/chat/#s=cour', lvl:1},
-     {icon:'🎄', url:'/chat/#s=marche', lvl:1},
-     {icon:'🏖️', url:'/chat/#s=plage', lvl:1},
-     {icon:'🧸', url:'/chat/#s=chambre', lvl:1},
-     {icon:'🎃', url:'/chat/#s=potager', lvl:1},
-     {icon:'⛵', url:'/chat/#s=port', lvl:1},
-     {icon:'⛺', url:'/chat/#s=camping', lvl:1},
-   ]},
-  {name:'Bulles de chats', icon:'🫧', url:'/bulles/',
-   shortcuts:[
-     {icon:'😺', url:'/bulles/#n=1', lvl:1},
-     {icon:'😸', url:'/bulles/#n=2', lvl:2},
-     {icon:'😻', url:'/bulles/#n=3', lvl:3},
-   ]},
+  {name:'Habille-moi', icon:'🧥', url:'/habille/'},
+  {name:'Le véto des doudous', icon:'🩹', url:'/veto/'},
+  {name:'Trace et colorie', icon:'🖍️', url:'/dessine/'},
+  {name:'Le potager', icon:'🥕', url:'/potager/'},
+  {name:'Trouve le chat', icon:'🐱', url:'/chat/'},
+  {name:'Bulles de chats', icon:'🫧', url:'/bulles/'},
 ];
 
 const box = document.getElementById('games');
 GAMES.forEach(g => {
-  const card = document.createElement('div');
-  card.className = 'card' + ((g.shortcuts||[]).length > 5 ? ' many' : '');
-  const wrap = document.createElement('div'); wrap.className = 'card-in';
-  card.appendChild(wrap);
   const a = document.createElement('a');
-  a.className = 'game' + (g.soon ? ' soon' : '');
+  a.className = 'card' + (g.soon ? ' soon' : '');
   a.href = g.url || '#';
-  a.innerHTML = `<span class="big">${g.icon}</span><span class="name">${g.name}</span>`;
-  wrap.appendChild(a);
-  if(g.shortcuts && g.shortcuts.length){
-    const s = document.createElement('div'); s.className = 'shorts';
-    g.shortcuts.forEach(sc => { const l = document.createElement('a'); l.href = sc.url; l.className = 'l' + (sc.lvl||1); l.textContent = sc.icon; s.appendChild(l); });
-    wrap.appendChild(s);
-  }
-  box.appendChild(card);
+  a.innerHTML = `<span class="big"><span>${g.icon}</span></span><span class="name">${g.name}</span>`;
+  box.appendChild(a);
 });
 
-/* nombre de colonnes : celui qui donne les cartes les plus grandes (côté le plus court maximal) */
+/* Colonnes et tailles : le nombre de colonnes qui donne la plus grande icône, en réservant 2 lignes de titre.
+   Recalculé à chaque resize (émis aussi par le relayout du kit) et quand la grille change de taille. */
 function layout(){
-  const n = GAMES.length, W = box.clientWidth, H = box.clientHeight, gap = parseFloat(getComputedStyle(box).rowGap) || 0;
-  let best = 1, bestScore = -1;
+  const n = GAMES.length, W = box.clientWidth, H = box.clientHeight;
+  const vmin = Math.min(innerWidth, innerHeight) / 100;
+  const fs = Math.max(18, Math.min(30, 3.2 * vmin));           // titre : ≥ 18 px, plus grand sur tablette
+  const gx = Math.max(20, 4 * vmin), gy = Math.max(14, 3 * vmin), gi = Math.max(8, fs * .5);
+  const labelH = 2 * fs * 1.2 + fs * .5 + 2;                    // 2 lignes + marge intérieure
+  const minW = fs * 7.5;                                        // largeur pour « Le véto des doudous » sur 2 lignes
+  let best = null;
   for(let c = 1; c <= n; c++){
-    const r = Math.ceil(n / c), cw = (W - gap*(c-1)) / c, ch = (H - gap*(r-1)) / r;
-    const score = Math.min(cw, ch * 1.15);   // léger bonus aux cartes plus hautes que larges
-    if(score > bestScore){ bestScore = score; best = c; }
+    const r = Math.ceil(n / c), cw = (W - gx*(c-1)) / c, ch = (H - gy*(r-1)) / r;
+    if(cw < minW && c > 1) break;
+    const icon = Math.min(cw * .8, ch - labelH - gi, 220);
+    if(!best || icon > best.icon) best = {c, cw, icon};
   }
-  const rows = Math.ceil(n / best);
-  box.style.gridTemplateColumns = `repeat(${best},minmax(0,1fr))`;
-  box.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`;
+  const icon = Math.max(40, Math.floor(best.icon));
+  const colW = Math.floor(Math.min(best.cw, Math.max(icon * 1.4, minW)));
+  const st = box.style;
+  st.setProperty('--icon', icon + 'px'); st.setProperty('--fs', fs + 'px');
+  st.setProperty('--gx', gx + 'px'); st.setProperty('--gy', gy + 'px'); st.setProperty('--gi', gi + 'px');
+  st.gridTemplateColumns = `repeat(${best.c},${colW}px)`;
+  st.gridTemplateRows = '';
 }
 layout();
 addEventListener('resize', layout);
-addEventListener('orientationchange', () => setTimeout(layout, 200));
+new ResizeObserver(layout).observe(box);   // la place de la grille change aussi avec les zones sûres (--sat/--sab)
 </script>
 </body>
 </html>
