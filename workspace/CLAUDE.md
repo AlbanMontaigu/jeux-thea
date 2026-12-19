@@ -16,6 +16,7 @@ Espace de travail dédié aux jeux de Théa, volontairement isolé de tout le re
 | `jeu-thea-potager/` | `AlbanMontaigu/jeu-thea-potager` | https://thea.montaigu.org/potager/ (le potager) | `git push` + `coolify-deploy.py potager` |
 | `jeu-thea-chat/` | `AlbanMontaigu/jeu-thea-chat` | https://thea.montaigu.org/chat/ (trouve le chat) | `git push` + `coolify-deploy.py chat` |
 | `jeu-thea-bulles/` | `AlbanMontaigu/jeu-thea-bulles` | https://thea.montaigu.org/bulles/ (tas de bulles de chats qui s'éboule, tri par 3) | `git push` + `coolify-deploy.py bulles` |
+| `jeu-thea-salon/` | `AlbanMontaigu/jeu-thea-salon` | https://thea.montaigu.org/salon/ (le salon : dents, cheveux, visage, barbe, se faire beau) | `git push` + `coolify-deploy.py salon` |
 | `node_modules/` | — | `playwright-core` partagé pour les tests de tous les jeux (`npm install` ici) | — |
 
 `coolify-deploy.py` = `python3 ~/.openclaw/scripts/coolify-deploy.py`. Procédure complète et vérification : section « Mise en ligne sur Coolify » du bloc commun ci-dessous, FRAMEWORK § 11.
