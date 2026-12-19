@@ -24,6 +24,7 @@ Décidé le 28/11/2026 avec Alban. **Lire ce fichier par section, pas en entier*
 15. [Créer un nouveau jeu : check-list](#15-créer-un-nouveau-jeu--check-list)
 16. [Workspace de développement](#16-workspace-de-développement)
 17. [Performance sur tablette](#17-performance-sur-tablette)
+18. [Images peintes : `gpt-img.py`](#18-images-peintes--gpt-imgpy)
 
 ---
 
@@ -531,3 +532,21 @@ node ../jeux-thea/tools/perf-check.js --diff /tmp/thea-perf/<jeu>/shots-avant /t
 
 ### Résultat de référence : bulles (11/12/2026)
 Flottement des bulles passé de GSAP à `translate` animé par le navigateur, particules en `will-change`, kit allégé : au repos 481–779 → **0** tuile/s et GPU 228–269 → 15 ms/s ; en jeu 1 777–1 923 → 222–238 tuiles/s et GPU 533–908 → 75–132 ms/s ; aide 1 154–1 273 → 231–237 tuiles/s ; captures identiques à 0,4 % près.
+
+## 18. Images peintes : `gpt-img.py`
+
+Depuis le 19/12/2026 (Alban : Gemini payé à l'usage coûtait trop), les images peintes se génèrent avec **gpt-image-2 via l'abonnement ChatGPT d'Alban** (connexion Codex OAuth, sans clé API) : `tools/gpt-img.py`. **`tools/gemini-img.py` ne sert plus qu'en secours, seulement si Alban le décide.**
+
+```sh
+python3 tools/gpt-img.py art-src/bg-l.png --ratio 16:9 --quality high < art-src/bg.txt     # décor
+python3 tools/gpt-img.py art-src/planche-a.png --ratio 1:1 < art-src/planche-a.txt         # planche d'autocollants (medium)
+python3 tools/gpt-img.py art-src/perso-2.png --ratio 2:3 --ref art/perso.webp < p.txt      # même personnage, autre pose
+```
+
+- **Même interface que `gemini-img.py`** (`OUT --ratio … [--size …] [--ref IMG …] < consigne`) : les scripts existants (`peint.py`, `sprites.py`…) n'ont qu'à changer le nom de l'outil. `--model` est accepté et ignoré.
+- **3 formats natifs**, dont le serveur choisit la taille : paysage ≈ 16:9 (1672×941 constaté le 19/12/2026), portrait 3:4 (1086×1448), carré 1:1. Il suit parfois le ratio que la consigne demande (vu : 1913×822 pour un 21:9). Tout autre ratio (21:9, 2:3…) est généré au format natif le plus proche puis **recadré au centre** ; la consigne reçoit alors une phrase qui demande de garder l'essentiel dans la zone gardée. `--size 2K` (ou `2048`) agrandit le grand côté final ; sans `--size`, on garde la taille native (≈ 1670 px de large en paysage ; pour un fond de 2560 px, `--size 2560` ou laisser `peint.py` agrandir).
+- **Qualité** : `medium` par défaut (25–35 s constatés), `high` pour les décors (~2 min), `low` pour un essai de composition (~15 s). Le compteur de l'abonnement ChatGPT reste borné : la discipline des 3 générations par image tient toujours.
+- **Pas de fond transparent** : peindre sur fond uni (« plain light cream background ») puis détourer avec `tools/cutout.py`, comme avant.
+- **Références** (`--ref`, jusqu'à 16, png/jpg/webp locaux) : passent par l'endpoint `images/edits`, bien pour garder un personnage ou un style d'un jeu à l'autre. La règle de la photo réelle d'un enfant vaut ici aussi (lue à son emplacement, jamais dans un dépôt ni une capture publiée).
+- **Coulisses** : l'outil se relance avec le Python du venv Hermes (`~/.hermes/hermes-agent/venv`) et `HERMES_HOME=~/.openclaw/codex-img`, connexion Codex réservée aux jeux ; il **refuse** tout autre `HERMES_HOME` (renouveler le jeton du profil `~/.hermes` couperait Hermes). Ne jamais lancer la CLI `hermes` sans ce `HERMES_HOME`. Jeton absent ou expiré → message clair, puis `HERMES_HOME=~/.openclaw/codex-img ~/.local/bin/hermes auth add openai-codex`. Erreurs passagères (429, 5xx) : 2 nouveaux essais à 30 s.
+- **Source** : `jeux-thea/tools/gpt-img.py`, recopié dans `<jeu>/tools/` par `tools/sync.py` (comme FRAMEWORK) ; ne pas le modifier dans un jeu. `sync.py --skip <jeu>` laisse un jeu de côté pendant qu'une autre session y travaille.

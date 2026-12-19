@@ -5,6 +5,7 @@ Source unique : ce dépôt (jeux-thea).
   - docs/FRAMEWORK.md     -> copié tel quel dans <jeu>/docs/FRAMEWORK.md
   - docs/CLAUDE-commun.md -> injecté entre les marqueurs COMMUN dans :
                              jeux-thea/CLAUDE.md, chaque <jeu>/CLAUDE.md, et ../CLAUDE.md (workspace)
+  - tools/gpt-img.py      -> copié tel quel dans <jeu>/tools/gpt-img.py (images peintes, gpt-image-2)
   - thea-kit.js           -> CONTRÔLÉ seulement (une différence peut être une correction à remonter)
 
 Les jeux = dossiers frères ../jeu-thea-* qui sont des dépôts git.
@@ -13,6 +14,7 @@ Usage :
   python3 tools/sync.py            # écrit, puis affiche le bilan
   python3 tools/sync.py --check    # n'écrit rien ; exit 1 si une copie a dérivé
   python3 tools/sync.py --kit      # recopie aussi thea-kit.js dans chaque jeu (après vérification humaine)
+  python3 tools/sync.py --skip salon  # laisse de côté jeu-thea-salon (une autre session y travaille) ; répétable
 Dernière ligne : VERDICT: OK | WARN | FAIL
 """
 import sys
@@ -24,8 +26,12 @@ BEGIN = "<!-- COMMUN:DEBUT (bloc synchronisé depuis jeux-thea/docs/CLAUDE-commu
 END = "<!-- COMMUN:FIN -->"
 
 
+SKIP = {f"jeu-thea-{a}" if not a.startswith("jeu-thea-") else a
+        for i, a in enumerate(sys.argv) if i > 0 and sys.argv[i - 1] == "--skip"}
+
+
 def games():
-    return sorted(p for p in WS.glob("jeu-thea-*") if (p / ".git").exists())
+    return sorted(p for p in WS.glob("jeu-thea-*") if (p / ".git").exists() and p.name not in SKIP)
 
 
 def inject(text, block):
@@ -42,6 +48,7 @@ def main():
     framework = (ROOT / "docs/FRAMEWORK.md").read_text()
     block = (ROOT / "docs/CLAUDE-commun.md").read_text()
     kit = (ROOT / "thea-kit.js").read_bytes()
+    gptimg = (ROOT / "tools/gpt-img.py").read_bytes()
     fails, warns, done = [], [], []
 
     claude_targets = [ROOT / "CLAUDE.md", WS / "CLAUDE.md"] + [g / "CLAUDE.md" for g in games()]
@@ -69,6 +76,15 @@ def main():
                 dst.parent.mkdir(exist_ok=True)
                 dst.write_text(framework)
                 done.append(f"{dst} : copié")
+        t = g / "tools/gpt-img.py"
+        if not t.exists() or t.read_bytes() != gptimg:
+            if check:
+                fails.append(f"{t} : copie absente ou dérivée")
+            else:
+                t.parent.mkdir(exist_ok=True)
+                t.write_bytes(gptimg)
+                t.chmod(0o755)
+                done.append(f"{t} : copié")
         k = g / "thea-kit.js"
         if k.exists() and k.read_bytes() != kit:
             if copy_kit and not check:
@@ -83,7 +99,7 @@ def main():
         print("🟡", line)
     for line in fails:
         print("❌", line)
-    print(f"Jeux : {', '.join(g.name for g in games()) or 'aucun'}")
+    print(f"Jeux : {', '.join(g.name for g in games()) or 'aucun'}" + (f" (laissés de côté : {', '.join(sorted(SKIP))})" if SKIP else ""))
     verdict = "FAIL" if fails else ("WARN" if warns else "OK")
     print(f"VERDICT: {verdict}")
     return 1 if (check and fails) else 0
