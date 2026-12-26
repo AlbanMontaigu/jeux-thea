@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="thea-build" content="20261226-1311-5c2133">
+<meta name="thea-build" content="20261226-1321-9a94c3">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#8fd3ff">
 <meta name="mobile-web-app-capable" content="yes">
@@ -38,7 +38,6 @@ h1 span:nth-child(2n){animation-delay:.3s}
 .card .big{flex:none;display:flex;align-items:center;justify-content:center;width:var(--icon,120px);height:var(--icon,120px);border-radius:22%;background:#fff;box-shadow:0 calc(var(--icon,120px)*.05) 0 rgba(0,0,0,.12);font-size:calc(var(--icon,120px)*.6);line-height:1}
 .card .big span{display:block;animation:bob 2.6s ease-in-out infinite}
 .card .name{max-width:100%;font-size:var(--fs,18px);font-weight:800;line-height:1.2;text-align:center;padding:.25em .6em;border-radius:.8em;background:rgba(255,255,255,.9);overflow-wrap:break-word}
-.card.soon{opacity:.55;filter:grayscale(.5);pointer-events:none}
 
 @keyframes bob{50%{transform:translateY(-6%)}}
 h1 span{animation-name:bobh}
@@ -74,8 +73,8 @@ const GAMES = [
 const box = document.getElementById('games');
 GAMES.forEach(g => {
   const a = document.createElement('a');
-  a.className = 'card' + (g.soon ? ' soon' : '');
-  a.href = g.url || '#';
+  a.className = 'card';
+  a.href = g.url;
   a.innerHTML = `<span class="big"><span>${g.icon}</span></span><span class="name">${g.name}</span>`;
   box.appendChild(a);
 });

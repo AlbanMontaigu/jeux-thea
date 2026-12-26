@@ -58,42 +58,6 @@
           "type": "image/svg+xml"
         }
       ]
-    },
-    {
-      "name": "La ferme",
-      "short_name": "Ferme",
-      "url": "/cherche/#s=0",
-      "icons": [
-        {
-          "src": "icon-ferme.svg",
-          "sizes": "any",
-          "type": "image/svg+xml"
-        }
-      ]
-    },
-    {
-      "name": "Les pommes",
-      "short_name": "Pommes",
-      "url": "/cherche/#s=8",
-      "icons": [
-        {
-          "src": "icon-pommes.svg",
-          "sizes": "any",
-          "type": "image/svg+xml"
-        }
-      ]
-    },
-    {
-      "name": "L'espace",
-      "short_name": "Espace",
-      "url": "/cherche/#s=17",
-      "icons": [
-        {
-          "src": "icon-espace.svg",
-          "sizes": "any",
-          "type": "image/svg+xml"
-        }
-      ]
     }
   ]
 }

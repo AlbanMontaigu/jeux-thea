@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const SHOTS = opt('--shots'), ONLY = (opt('--only') || '').split(',').filter(Boolean);
 const TOP = 40, BOTTOM = 48;
-const SITES = ['jeux-thea', ...fs.readdirSync(WS).filter(d => /^jeu-thea-/.test(d)).sort()]
+const SITES = ['jeux-thea', ...fs.readdirSync(WS).filter(d => /^jeu-thea-[a-z]+$/.test(d)).sort()]
   .filter(d => !ONLY.length || ONLY.some(o => d.endsWith(o)));
 const VIEWPORTS = [[390, 844, 'telephone-portrait'], ...(args.includes('--wide') ? [[1280, 800, 'tablette-paysage']] : [])];
 const ZERO = ':root{--sat:0px!important;--sab:0px!important;--sal:0px!important;--sar:0px!important}.tk-probe{padding:0!important}';

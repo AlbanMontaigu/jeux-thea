@@ -32,7 +32,7 @@ SKIP = {f"jeu-thea-{a}" if not a.startswith("jeu-thea-") else a
 
 
 def games():
-    return sorted(p for p in WS.glob("jeu-thea-*") if (p / ".git").exists() and p.name not in SKIP)
+    return sorted(p for p in WS.glob("jeu-thea-*") if (p / ".git").is_dir() and p.name not in SKIP)   # .git fichier = copie de travail d'un jeu, pas un jeu
 
 
 def inject(text, block):

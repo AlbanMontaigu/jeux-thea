@@ -11,7 +11,7 @@ const WS = path.resolve(__dirname, '..', '..');
 const args = process.argv.slice(2);
 const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const SHOTS = opt('--shots'), ONLY = (opt('--only') || '').split(',').filter(Boolean);
-const SITES = ['jeux-thea', ...fs.readdirSync(WS).filter(d => /^jeu-thea-/.test(d)).sort()]
+const SITES = ['jeux-thea', ...fs.readdirSync(WS).filter(d => /^jeu-thea-[a-z]+$/.test(d)).sort()]
   .filter(d => !ONLY.length || ONLY.some(o => d.endsWith(o)));
 const VIEWPORTS = [[1280, 800, 'tablette-paysage'], [390, 844, 'telephone-portrait']];
 // exception (expliquée) : cherche, en partie le tableau prend tout le haut → coin haut droit de la barre du bas
