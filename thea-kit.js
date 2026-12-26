@@ -497,10 +497,12 @@
       // tous les jeux partagent l'origine (14/12/2026) : on ne vide que les caches de CE jeu,
       // nommés « <jeu>-<build> » par son sw.js, <jeu> = 1er segment du chemin (/cuisine/ → cuisine-…)
       var seg = (location.pathname.split('/')[1] || '');
-      var mine = function (k) { return !seg || /\./.test(seg) || k.indexOf(seg + '-') === 0; };
+      // sur l'accueil (pas de segment) : aucun, sinon sa mise à jour effaçait la copie hors ligne de tous les jeux (26/12/2026)
+      var mine = function (k) { return !!seg && k.indexOf(seg + '-') === 0; };
       var clear = (window.caches && caches.keys) ? caches.keys().then(function (ks) { return Promise.all(ks.filter(mine).map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
       var sw = (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); }) : Promise.resolve();
-      Promise.all([clear, sw]).catch(function () {}).then(function () { location.reload(); });
+      var late = new Promise(function (ok) { setTimeout(ok, 5000); });   // réseau qui traîne : on recharge quand même
+      Promise.race([Promise.all([clear, sw]).catch(function () {}), late]).then(function () { location.reload(); });
     }
     // idempotent : le bouton recharge toujours la toute dernière version (index.html sans cache, caches vidés)
     function showUpdate() {

@@ -108,7 +108,8 @@ mon-jeu/
 ├── content.js         ← DONNÉES : recettes, tableaux, niveaux (pas de logique)
 ├── art.js             ← DESSINS : fonctions qui renvoient du SVG (pas de logique)
 ├── sounds/            ← bruitages (optionnel)
-├── sw.js              ← hors ligne ; caches nommés « <jeu>-<build> », n'efface que les siens (origine partagée) ; PAS de manifeste : seul l'accueil en a un (une seule appli, 14/12/2026)
+├── thea-sw.js         ← hors ligne, code commun (source : jeux-thea, copié par sync.py, jamais modifié dans un jeu ; test : `jeux-thea/tools/kit-sw-check.js`)
+├── sw.js              ← VERSION + FILES + `importScripts('./thea-sw.js')`, rien d'autre (26/12/2026) ; caches nommés « <jeu>-<build> », n'efface que les siens (origine partagée) ; PAS de manifeste : seul l'accueil en a un (une seule appli, 14/12/2026)
 └── tools/             ← tests automatiques (§ 10)
 ```
 

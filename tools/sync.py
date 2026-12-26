@@ -6,6 +6,7 @@ Source unique : ce dépôt (jeux-thea).
   - docs/CLAUDE-commun.md -> injecté entre les marqueurs COMMUN dans :
                              jeux-thea/CLAUDE.md, chaque <jeu>/CLAUDE.md, et ../CLAUDE.md (workspace)
   - tools/gpt-img.py      -> copié tel quel dans <jeu>/tools/gpt-img.py (images peintes, gpt-image-2)
+  - thea-sw.js            -> copié tel quel dans chaque jeu qui a un sw.js (mode hors ligne commun)
   - thea-kit.js           -> CONTRÔLÉ seulement (une différence peut être une correction à remonter)
 
 Les jeux = dossiers frères ../jeu-thea-* qui sont des dépôts git.
@@ -49,6 +50,7 @@ def main():
     block = (ROOT / "docs/CLAUDE-commun.md").read_text()
     kit = (ROOT / "thea-kit.js").read_bytes()
     gptimg = (ROOT / "tools/gpt-img.py").read_bytes()
+    sw = (ROOT / "thea-sw.js").read_bytes()
     fails, warns, done = [], [], []
 
     claude_targets = [ROOT / "CLAUDE.md", WS / "CLAUDE.md"] + [g / "CLAUDE.md" for g in games()]
@@ -85,6 +87,13 @@ def main():
                 t.write_bytes(gptimg)
                 t.chmod(0o755)
                 done.append(f"{t} : copié")
+        s = g / "thea-sw.js"
+        if (g / "sw.js").exists() and (not s.exists() or s.read_bytes() != sw):
+            if check:
+                fails.append(f"{s} : copie absente ou dérivée")
+            else:
+                s.write_bytes(sw)
+                done.append(f"{s} : copié")
         k = g / "thea-kit.js"
         if k.exists() and k.read_bytes() != kit:
             if copy_kit and not check:
