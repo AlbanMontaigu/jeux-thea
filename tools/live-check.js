@@ -8,7 +8,7 @@ const { chromium } = require(require('path').resolve(__dirname, '../../node_modu
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const BASE = (opt('--base') || 'https://thea.montaigu.org').replace(/\/$/, '');
-const ALL = ['cherche', 'cuisine', 'habille', 'veto', 'dessine', 'potager', 'chat', 'bulles', 'salon', 'nettoie'];
+const ALL = ['cherche', 'cuisine', 'habille', 'veto', 'dessine', 'potager', 'chat', 'bulles', 'salon', 'nettoie', 'magie'];
 const ONLY = opt('--only') ? opt('--only').split(',') : null;
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };

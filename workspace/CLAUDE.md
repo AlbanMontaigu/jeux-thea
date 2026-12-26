@@ -18,6 +18,7 @@ Espace de travail dédié aux jeux de Théa, volontairement isolé de tout le re
 | `jeu-thea-bulles/` | `AlbanMontaigu/jeu-thea-bulles` | https://thea.montaigu.org/bulles/ (tas de bulles de chats qui s'éboule, tri par 3) | `git push` + `coolify-deploy.py bulles` |
 | `jeu-thea-salon/` | `AlbanMontaigu/jeu-thea-salon` | https://thea.montaigu.org/salon/ (le salon : dents, cheveux, visage, barbe, se faire beau) | `git push` + `coolify-deploy.py salon` |
 | `jeu-thea-nettoie/` | `AlbanMontaigu/jeu-thea-nettoie` | https://thea.montaigu.org/nettoie/ (Tout propre ! : six objets à laver, chacun avec ses outils) | `git push` + `coolify-deploy.py nettoie` |
+| `jeu-thea-magie/` | `AlbanMontaigu/jeu-thea-magie` | https://thea.montaigu.org/magie/ (La petite magicienne : soleil, nuage, vent et cristal transforment le paysage) | `git push` + `coolify-deploy.py magie` |
 | `node_modules/` | — | `playwright-core` partagé pour les tests de tous les jeux (`npm install` ici) | — |
 
 `coolify-deploy.py` = `python3 ~/.openclaw/scripts/coolify-deploy.py`. Procédure complète et vérification : section « Mise en ligne sur Coolify » du bloc commun ci-dessous, FRAMEWORK § 11.
