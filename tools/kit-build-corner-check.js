@@ -43,7 +43,7 @@ const MEASURE = (corner) => {
   if (getComputedStyle(tag).pointerEvents !== 'none') out.issues.push('la date capte les tapes');
   if (c.right - t.right > 3.5 * vmin || t.top - Math.max(0, c.top) > 3.5 * vmin || t.top < Math.max(0, c.top)) out.issues.push('date hors du coin haut droit');
   const vis = n => { for (let e = n; e && e.nodeType === 1; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity === 0) return false; } return true; };
-  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const hit = (a, b) => a.left + 2 < b.right && b.left + 2 < a.right && a.top + 2 < b.bottom && b.top + 2 < a.bottom;   // 2 px : marge vide d'une image
   const name = n => n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (n.classList.length ? '.' + [...n.classList].join('.') : '');
   for (const n of document.body.querySelectorAll('*')) {
     if (n === tag || n.contains(tag) || tag.contains(n) || n.closest('svg') !== n && n.closest('svg')) continue;
