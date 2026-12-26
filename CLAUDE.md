@@ -7,11 +7,12 @@ Page d'accueil https://thea.montaigu.org (liste des jeux de Théa) **et** source
 - `docs/FRAMEWORK.md` : le framework et la guidance complète (copié dans chaque jeu).
 - `docs/CLAUDE-commun.md` : le bloc de consignes injecté dans tous les `CLAUDE.md`.
 - `thea-kit.js` : le kit commun (🌈 retour, plein écran, date du build en haut à droite, 🔄 quand le serveur a un autre build), copié dans chaque jeu.
+- `thea-sw.js` : hors ligne commun, copié par `sync.py` dans chaque jeu qui a un `sw.js` (pas cherche) ; test `node tools/kit-sw-check.js`.
 - `tools/build.py` : écrit le numéro de build d'un jeu (`<meta name="thea-build">`, et `VERSION` de `sw.js`) ; `--check` pour contrôler.
 - `tools/perf-check.js` : mesure de fluidité d'un jeu sur le profil de la tablette (Redmi Pad 2), captures avant/après (FRAMEWORK § 17). Lancé depuis un jeu, jamais copié dedans.
 - `tools/safe-area-check.js` : zones sûres Android (barres système en appli installée) sur l'accueil et chaque jeu (FRAMEWORK § 9).
 - `tools/gpt-img.py` : images peintes par gpt-image-2 (abonnement ChatGPT, connexion Codex isolée), copié dans `<jeu>/tools/` par `sync.py` (FRAMEWORK § 18) ; `gemini-img.py` des jeux = secours, sur décision d'Alban.
-- `tools/sync.py` : propage les deux premiers et `gpt-img.py` (`--skip <jeu>` pour en laisser un de côté), contrôle le kit (`--kit` pour le recopier). **À lancer après toute modification de l'un d'eux**, puis committer et pousser chaque dépôt touché.
+- `tools/sync.py` : propage les deux premiers, `thea-sw.js` et `gpt-img.py` (`--skip <jeu>` pour en laisser un de côté), contrôle le kit (`--kit` pour le recopier). **À lancer après toute modification de l'un d'eux**, puis committer et pousser chaque dépôt touché.
 
 ## Fichiers de l'accueil
 
